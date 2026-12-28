@@ -142,6 +142,8 @@
     if (look && resumeAfterLookup && (look.resume || pausedByHover)) video?.play().catch(() => {});
     if (look) pausedByHover = false;
     look = null;
+    // The controls that were up while reading hide again after a while.
+    if (onPhone && !idle) wake();
   }
 
   /** A press outside closed the popup: what's under it doesn't take that press's click too. */
@@ -2031,13 +2033,18 @@
     const playing = !!video && !video.paused;
     idleTimer = setTimeout(() => {
       // The pointer resting on the controls keeps them up. A touch leaves what it last touched hovered, so on the phone it doesn't.
-      if (!video || menu || help || upright || (!onPhone && document.querySelector(".ptop:hover, .pctl:hover"))) return;
+      if (!video || menu || help || upright || (onPhone && look) || (!onPhone && document.querySelector(".ptop:hover, .pctl:hover"))) return;
       if (playing && !video.paused && !controls) idle = true;
       else if (onPhone) {
         idle = true;
         controls = false;
       }
     }, playing && !controls ? 2500 : onPhone ? 10000 : 2500);
+  }
+
+  /** On the phone a finger moving keeps the controls up, but only a touch of the picture shows them: the subtitles rise with them, away from a word being tapped. */
+  function moved() {
+    if (!onPhone || !idle) wake();
   }
 
   function onKey(e: KeyboardEvent) {
@@ -2308,7 +2315,7 @@
   }
 </script>
 
-<div class="player" class:on-pc={!onPhone} class:idle class:fresh class:paused class:compact={app.compact} class:upright data-pad-scope={controls ? "" : undefined} onpointermove={wake} role="application" aria-label="Player">
+<div class="player" class:on-pc={!onPhone} class:idle class:fresh class:paused class:compact={app.compact} class:upright data-pad-scope={controls ? "" : undefined} onpointermove={moved} role="application" aria-label="Player">
   <div class="pic" onpointerdown={picDown} onpointermove={picMove} onpointerleave={clearResume} onclick={picClick} ondblclick={picDoubleClick} role="presentation">
     {#if view && view.episode.mediaState === "ready"}
       {#each [0, 1] as k (k)}
@@ -2329,7 +2336,7 @@
             if (k !== showing) return;
             paused = false;
             trLine = null;
-            wake();
+            moved();
           }}
           onpause={() => k === showing && (paused = true)}
           onseeked={() => {
@@ -2746,6 +2753,9 @@
   .filtered-pic.waiting { visibility: hidden; }
   .filtered-pic { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
   .subs { position: absolute; left: 0; right: 0; bottom: calc(96px + var(--sub-lift, 0%)); display: flex; flex-direction: column; align-items: center; gap: 2px; pointer-events: none; z-index: 5; }
+  /* On the phone they're near the bottom, and rise when the controls show. */
+  .player:not(.on-pc, .upright) .subs { transition: bottom .15s; }
+  .player.idle:not(.on-pc, .upright) .subs:not(.montage-subs) { bottom: calc(18px + var(--sub-lift, 0%)); }
   .sub-line { pointer-events: auto; max-width: 86%; margin: 0; padding: 2px 14px 4px; border-radius: 6px; font: 700 var(--sub-size, 36px)/1.42 var(--font-jp); color: var(--sub-ink); text-align: center; letter-spacing: .03em; user-select: text; -webkit-user-select: text; cursor: text; text-shadow: 1px 1px 0 var(--sub-edge), -1px 1px 0 var(--sub-edge), 1px -1px 0 var(--sub-edge), -1px -1px 0 var(--sub-edge), 0 2px 0 var(--sub-edge), 0 -2px 0 var(--sub-edge), 2px 0 0 var(--sub-edge), -2px 0 0 var(--sub-edge), 0 3px 10px rgba(0, 0, 0, .55); transition: filter .2s; }
   .sub-line :global(rt) { font-size: .42em; font-weight: 500; letter-spacing: 0; }
   .sub-line.blur { filter: blur(9px); }
