@@ -11,13 +11,13 @@
   import HachidoriPopup from "$lib/player/HachidoriPopup.svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import { onDestroy, onMount, tick as nextTick } from "svelte";
+  import { onDestroy, onMount, tick as nextTick, untrack } from "svelte";
   import Icon from "$lib/Icon.svelte";
   import { afterCredits } from "$lib/ending";
   import EndCard from "$lib/player/EndCard.svelte";
   import Shortcuts from "$lib/player/Shortcuts.svelte";
   import { lineHtml as subtitleHtml, namesIndex } from "$lib/subtitle-html";
-  import { call, callKept, errorText, kept, mediaUrl, setFullscreen, turnScreen, setWindowTitle, type AskProgress, type CardEvent, type CastName, type ClaudeStatus, type Line, type Moment, type PlayerView, type Recap, type SeekSheet } from "$lib/api";
+  import { call, callKept, errorText, kept, mediaUrl, setFullscreen, turnScreen, setWindowTitle, type AskProgress, type CardEvent, type CastName, type ClaudeStatus, type Line, type Moment, type PlayerView, type Recap, type SeekSheet, type Translations } from "$lib/api";
   import { arrange, createRenderer, drawTiles, filters, toggle } from "$lib/filters";
   import { dragWindow, enterCompact, leaveCompact, setCompactShape } from "$lib/compact";
   import { clock, ownFile } from "$lib/format";
@@ -1247,6 +1247,134 @@
     if (filterPanel && !explaining && video) return drawTiles(video, tiles);
   });
 
+  // ---- translating the lines (R), or the episode ----------------------------------------
+
+  /** The episode's lines translated so far; null until they're read. */
+  let tr = $state<Translations | null>(null);
+  /** Lines whose translation was shown or hidden by hand, against the setting. */
+  let trShown = $state<Record<number, boolean>>({});
+  /** The line being translated, or paused on to read its translation. */
+  let trLine = $state<{ index: number; waiting: boolean; resume: boolean } | null>(null);
+  let trPoll: ReturnType<typeof setTimeout> | null = null;
+  /** Goes up when another episode or subtitle file opens, so answers about the last aren't taken for this one's. */
+  let trRun = 0;
+  const trOn = $derived(settings["player.translation"] === true);
+  const trDone = $derived(Object.keys(tr?.lines ?? {}).length);
+  const places = $derived(new Map(lines.map((l, i) => [l, i])));
+
+  /** The translation to show below a line, if any. */
+  function translationOf(l: Line): string {
+    const i = places.get(l) ?? -1;
+    return (trShown[i] ?? trOn) ? (tr?.lines[i] ?? "") : "";
+  }
+
+  // Translations go by the lines' places: another episode's or file's lines have their own.
+  let trLines: Line[] | null = null;
+  $effect(() => {
+    if (!view || view.lines === trLines) return;
+    trLines = view.lines;
+    untrack(() => {
+      trRun++;
+      tr = null;
+      trShown = {};
+      trLine = null;
+      readTranslations();
+    });
+  });
+
+  async function readTranslations() {
+    if (trPoll) clearTimeout(trPoll);
+    trPoll = null;
+    if (!view) return;
+    const run = trRun;
+    const was = tr?.running;
+    try {
+      const read = await call<Translations>("translations", { id: view.episode.id });
+      if (run !== trRun) return;
+      tr = read;
+      if (read.running) trPoll = setTimeout(readTranslations, 1000);
+      else if (was && read.error) toast({ key: "translate", state: "failed", title: "The episode could not be translated", text: read.error });
+      else if (was) flash(trDone >= read.total ? "Episode translated" : `${trDone} of ${read.total} lines translated`);
+    } catch {
+      // Tried again while the episode is being translated.
+      if (run === trRun && was) trPoll = setTimeout(readTranslations, 3000);
+    }
+  }
+
+  async function translateEpisode() {
+    if (!view) return;
+    const id = view.episode.id;
+    const run = trRun;
+    if (tr?.running) {
+      tr.running = false;
+      await call("stopTranslating", { id }).catch(() => {});
+      if (run === trRun) readTranslations();
+      return;
+    }
+    try {
+      const started = await call<Translations>("translateEpisode", { id, at: t });
+      if (run !== trRun) return;
+      tr = started;
+      if (trPoll) clearTimeout(trPoll);
+      trPoll = setTimeout(readTranslations, 1000);
+    } catch (e) {
+      toast({ key: "translate", state: "failed", title: "The episode could not be translated", text: errorText(e) });
+    }
+  }
+
+  function toggleTranslations() {
+    settings["player.translation"] = !trOn;
+    trShown = {};
+    call("setSetting", { key: "player.translation", value: settings["player.translation"] }).catch(() => {});
+  }
+
+  /** Lets go of the line paused on; `play` carries on if it was playing. */
+  function leaveTranslated(play: boolean) {
+    const resume = trLine?.resume;
+    trLine = null;
+    if (play && resume) video?.play().catch(() => {});
+  }
+
+  /** Shows the line's translation, asking for it the first time, or hides it again. */
+  async function translateLine() {
+    if (!view) return;
+    const index = trLine?.index ?? lineHere();
+    if (index < 0) return flash("No line here to translate");
+    if (trLine?.waiting) return;
+    if (tr?.lines[index] && (trShown[index] ?? trOn)) {
+      trShown[index] = false;
+      return leaveTranslated(true);
+    }
+    // Paused for reading a line (hovering it) counts as playing: it carries on after.
+    const resume = !!video && (!video.paused || pausedByHover);
+    video?.pause();
+    pausedByHover = false;
+    trShown[index] = true;
+    trLine = { index, waiting: !tr?.lines[index], resume };
+    if (!trLine.waiting) return;
+    const run = trRun;
+    try {
+      let r = await call<AskProgress>("translateLine", { id: view.episode.id, index });
+      const ask = r.ask;
+      while (!r.done && run === trRun) {
+        await new Promise((done) => setTimeout(done, 200));
+        r = await call<AskProgress>("ask", { ask });
+      }
+      if (run !== trRun) return;
+      if (r.error) throw new Error(r.error);
+      await readTranslations();
+      if (trLine?.index === index) trLine.waiting = false;
+    } catch (e) {
+      if (run !== trRun) return;
+      delete trShown[index];
+      if (trLine?.index === index) trLine = null;
+      toast({ key: "translate", state: "failed", title: "The line could not be translated", text: errorText(e) });
+    }
+  }
+
+  /** The lines over the picture: those playing, or the one paused on for its translation. */
+  const onScreen = $derived(active.length || !trLine || !lines[trLine.index] ? active : [lines[trLine.index]]);
+
   // ---- explain this line (E) ---------------------------------------------------------
 
   /** The line on screen, or the last one that played: its place in all the lines. */
@@ -2008,6 +2136,10 @@
       case "M":
         mineLine();
         break;
+      case "r":
+      case "R":
+        translateLine();
+        break;
       case "e":
       case "E":
         explainLine();
@@ -2111,6 +2243,8 @@
     recapRun++;
     cancelAnimationFrame(frame);
     if (tickTimer) clearInterval(tickTimer);
+    if (trPoll) clearTimeout(trPoll);
+    trRun++;
     stopWaiting();
     dropSheet();
     clearResume();
@@ -2168,12 +2302,14 @@
           onplay={() => {
             if (k !== showing) return;
             paused = false;
+            trLine = null;
             wake();
           }}
           onpause={() => k === showing && (paused = true)}
           onseeked={() => {
             if (k !== showing) return;
             if (video) lastT = video.currentTime;
+            trLine = null;
             firstFrame();
           }}
           onended={() => {
@@ -2208,12 +2344,15 @@
     {#each translated as line (line.start + line.text)}
       <p class="tr-line">{line.speaker ? `(${line.speaker}) ` : ""}{line.text}</p>
     {/each}
-    {#each active as line (line.start + line.text)}
+    {#each onScreen as line (line.start + line.text)}
+      {@const below = translationOf(line)}
       <!-- On the phone a tap on a word looks it up; the desktop's Hachidori looks words up by hovering. -->
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
       <p class="sub-line" class:blur lang="ja" onpointerenter={hoverText} onclick={(e) => tapWord(e, line)}>
         {#if line.speaker}<span class="speaker">{line.speaker}</span>{/if}{@html lineHtml(line)}
       </p>
+      {#if below}<p class="tr-line below" lang={tr?.language}>{below}</p>
+      {:else if trLine?.waiting && lines[trLine.index] === line}<p class="tr-line below">Translating…</p>{/if}
     {/each}
   </div>
 
@@ -2287,6 +2426,7 @@
           onpointerup={(e) => { const slider = e.currentTarget; setTimeout(() => slider.blur()); }} />
       {/if}
       <span class="grow"></span>
+      {#if !upright}<button type="button" class="pill wide" class:on={!!trLine} title="Translate the line (R)" onclick={translateLine}>Translate</button>{/if}
       <button type="button" class="pill wide" class:on={!!explaining} title="Explain the line with {asked} (E)" onclick={() => explainLine()}>Explain</button>
       {#if !upright}{@render tools()}{/if}
       {#if onPhone}
@@ -2347,6 +2487,13 @@
             {@render stepper("Height", `${subLift}%`, () => liftSubs(-1), () => liftSubs(1), subLift <= 0, subLift >= SUB_LIFTS[SUB_LIFTS.length - 1])}
             {@render onOff(onPhone ? "Blur until touched" : "Blur until hovered", blur, toggleBlur)}
           {/if}
+          {@render onOff("Show translations", trOn, toggleTranslations)}
+          {#if tr?.total}
+            <button type="button" class="set-row" onclick={translateEpisode} disabled={!tr.running && trDone >= tr.total}>
+              <span>{tr.running ? "Stop translating" : trDone >= tr.total ? "Episode translated" : "Translate episode"}</span>
+              {#if trDone && trDone < tr.total}<small>{Math.floor((100 * trDone) / tr.total)}%</small>{/if}
+            </button>
+          {/if}
           {@render stepper("Timing", `${nudge > 0 ? "+" : ""}${(nudge / 1000).toFixed(1)} s`, () => setNudge(nudge - 100), () => setNudge(nudge + 100))}
           {@render stepper("Timing from here on", "0.5 s", () => lateFromHere(-500), () => lateFromHere(500))}
           {@render onOff("Resume when the dictionary is closed", resumeAfterLookup, toggleResume)}
@@ -2392,11 +2539,14 @@
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
       <ol class="tx-list scroll" bind:this={txList} ontouchmove={() => (scrolledAt = Date.now())} onclick={() => look && closeLook()}>
         {#each dialogue as l, i (i)}
+          {@const below = translationOf(l)}
           <li data-i={i} class:cur={i === current}>
             <button type="button" class="tt" onclick={() => seekTo(lineStart(l))}>{clock(l.start)}</button>
             <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
             <p class="ln" lang="ja" onpointerenter={hoverText} onclick={(e) => tapWord(e, l)}>{@html lineHtml(l)}</p>
             <button type="button" class="tx-ex" title="Explain this line" onclick={() => explainLine(lines.indexOf(l))}>Explain</button>
+            {#if below}<p class="ln-tr" lang={tr?.language}>{below}</p>
+            {:else if upright && i === current && !(tr?.lines[places.get(l) ?? -1] && trOn)}<button type="button" class="ln-tr ask" disabled={trLine?.waiting} onclick={translateLine}>{trLine?.waiting ? "Translating…" : "Translate"}</button>{/if}
           </li>
         {:else}
           <li class="tx-empty">No subtitles.</li>
@@ -2671,6 +2821,9 @@
   .tt:hover { color: var(--vid-ink); }
   .ln { margin: 0; font: 500 15px/1.6 var(--font-jp); user-select: text; -webkit-user-select: text; cursor: text; }
   .ln :global(rt) { font-size: .5em; }
+  .tr-line.below { margin: 4px 0 0; }
+  .ln-tr { grid-column: 2; margin: 0; font: 400 14px/1.45 var(--font-ui); color: var(--vid-ink-2); }
+  .ln-tr.ask { justify-self: start; padding: 4px 0; border: 0; background: none; font-weight: 600; cursor: pointer; }
   .tx-empty { display: block !important; font-size: 13px; color: var(--vid-ink-2); }
   .perr { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 7; width: min(520px, 90%); display: grid; gap: 16px; padding: 22px; background: var(--vid-panel); border: 1px solid var(--vid-edge); border-radius: 12px; }
   /* The cards over the picture (the end card, the shortcuts, Previously on): the first two are
@@ -2774,6 +2927,8 @@
   .upright .tx-list li.cur { background: #4a2a17; }
   .upright .ln { font-size: 19px; line-height: 1.5; }
   .upright .cur .ln { font-weight: 700; }
+  .upright .ln-tr { margin-top: -6px; font-size: 15px; }
+  .upright .cur .ln-tr { color: var(--vid-ink); }
   /* The other panels come up over the lines, under the picture. */
   .upright .side:not(.lines) { top: calc(56px + 56.25vw); left: 0; right: 0; bottom: 0; width: auto; border: 0; border-radius: 18px 18px 0 0; z-index: 30; }
   .upright .subs { display: none; }

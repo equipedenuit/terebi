@@ -143,6 +143,7 @@ pub struct Backend {
     pub mining: OnceLock<Arc<Mining>>,
     /// Questions for Claude being answered (ask.rs).
     pub asks: Asks,
+    pub translating: crate::translate::Translating,
     /// The character dictionary's worker (names).
     pub names: Names,
     /// Premining's list and cards (premine.rs).
@@ -650,6 +651,7 @@ impl Backend {
             events: Mutex::new((0, VecDeque::new())),
             mining: OnceLock::new(),
             asks: Asks::default(),
+            translating: Default::default(),
             names: Names::default(),
             premining: Premining::default(),
             own_hachidori: Own::default(),
@@ -1613,6 +1615,13 @@ impl Backend {
                 Ok(json!({}))
             }
             "recentCards" => to_value(self.db.recent_mine_jobs(30)?),
+            "translations" => crate::translate::state(self, arg(&args, "id")?),
+            "translateLine" => crate::translate::line(self, arg(&args, "id")?, arg(&args, "index")?),
+            "translateEpisode" => crate::translate::episode(self, arg(&args, "id")?, arg::<Option<f64>>(&args, "at")?.unwrap_or(0.0)),
+            "stopTranslating" => {
+                self.translating.stop(arg(&args, "id")?);
+                Ok(json!({}))
+            }
             "claudeStatus" => Ok(ask::status(self)),
             "explain" => ask::explain(self, arg(&args, "id")?, arg(&args, "index")?),
             "ask" => Ok(self.asks.progress(arg(&args, "ask")?)),

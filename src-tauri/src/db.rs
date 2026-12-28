@@ -10,7 +10,7 @@ use anyhow::{anyhow, Result};
 use rusqlite::{params, Connection, OptionalExtension, Row};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::{Mutex, MutexGuard};
 
@@ -703,6 +703,32 @@ impl Db {
             params![episode_id, kind, line, about, text, extra, now_ms()],
         )?;
         Ok(())
+    }
+
+    /// The answers of a kind about an episode's lines, by line.
+    pub fn answers_of(&self, episode_id: i64, kind: &str) -> Result<HashMap<i64, Answer>> {
+        let conn = self.conn()?;
+        let mut stmt = conn.prepare("SELECT line, about, text, extra, created_at FROM answers WHERE episode_id = ?1 AND kind = ?2")?;
+        let rows = stmt.query_map(params![episode_id, kind], |r| {
+            Ok((r.get(0)?, Answer { about: r.get(1)?, text: r.get(2)?, extra: r.get(3)?, created_at: r.get(4)? }))
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// The translations an episode has, for the phone to take in: each with its kind (`tr.fr`), line, `about`, text and `extra`.
+    pub fn translations(&self, episode_id: i64) -> Result<Vec<(String, i64, String, String, String)>> {
+        let conn = self.conn()?;
+        let mut stmt = conn.prepare("SELECT kind, line, about, text, extra FROM answers WHERE episode_id = ?1 AND kind LIKE 'tr.%'")?;
+        let rows = stmt.query_map([episode_id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// What changes when an episode's translations do, for each that has any.
+    pub fn translation_stamps(&self) -> Result<HashMap<i64, String>> {
+        let conn = self.conn()?;
+        let mut stmt = conn.prepare("SELECT episode_id, COUNT(*) || '-' || MAX(created_at) FROM answers WHERE kind LIKE 'tr.%' GROUP BY episode_id")?;
+        let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
     pub fn touch_show(&self, id: i64) -> Result<()> {

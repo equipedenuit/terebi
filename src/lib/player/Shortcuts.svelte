@@ -19,6 +19,7 @@
   ["T", "Show transcript"],
   ["V", "Show filters"],
   ["M", "Add the line to the last card"],
+  ["R", "Translate the line"],
   ["E", "Explain the line"],
   ["P", "Show recap"],
   ["F", "Fullscreen"],

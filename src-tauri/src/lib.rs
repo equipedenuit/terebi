@@ -57,6 +57,7 @@ pub mod sync;
 pub mod tmdb;
 pub mod tools;
 pub mod torrents;
+pub mod translate;
 pub mod update;
 pub mod util;
 

@@ -175,13 +175,17 @@ fn refused(code: u16, answer: &str) -> anyhow::Error {
     }
 }
 
-/// Asks gpt-oss (`CHAT_MODEL`) with `system` as its instructions, calling
+/// What translates subtitles: better French than gpt-oss's, for about the same price.
+pub const TRANSLATION_MODEL: &str = "anthropic/claude-haiku-5.5";
+
+/// Asks `model` (`CHAT_MODEL`, mostly) with `system` as its instructions, calling
 /// `on_text` with each piece of the answer as it's written, and returns the
 /// whole answer. `effort` is how hard it thinks; `stop` ends it early.
-pub fn chat(api: &str, key: &str, system: &str, prompt: &str, effort: Option<&str>, mut on_text: impl FnMut(&str), stop: &AtomicBool) -> Result<String> {
+#[allow(clippy::too_many_arguments)]
+pub fn chat(api: &str, key: &str, model: &str, system: &str, prompt: &str, effort: Option<&str>, mut on_text: impl FnMut(&str), stop: &AtomicBool) -> Result<String> {
     let agent: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(240))).http_status_as_error(false).build().into();
     let mut body = json!({
-        "model": CHAT_MODEL,
+        "model": model,
         "stream": true,
         "messages": [{ "role": "system", "content": system }, { "role": "user", "content": prompt }],
     });
@@ -220,7 +224,7 @@ pub fn chat(api: &str, key: &str, system: &str, prompt: &str, effort: Option<&st
         }
     }
     match text.trim() {
-        "" => Err(anyhow!("{CHAT_MODEL} gave no answer.")),
+        "" => Err(anyhow!("{model} gave no answer.")),
         answer => Ok(answer.to_string()),
     }
 }
@@ -409,7 +413,7 @@ mod tests {
             serde_json::from_str::<Value>(&body).unwrap()
         });
         let mut pieces = Vec::new();
-        let answer = chat(&api, "a-key", "Be brief.", "はじめまして？", Some("low"), |p| pieces.push(p.to_string()), &AtomicBool::new(false)).unwrap();
+        let answer = chat(&api, "a-key", CHAT_MODEL, "Be brief.", "はじめまして？", Some("low"), |p| pieces.push(p.to_string()), &AtomicBool::new(false)).unwrap();
         assert_eq!(answer, "Nice to meet you.");
         assert_eq!(pieces, ["Nice to ", "meet you."]);
         let body = asked.join().unwrap();
@@ -424,7 +428,7 @@ mod tests {
             let answer = json!({ "error": { "code": 402, "message": "Insufficient credits" } }).to_string();
             server.recv().unwrap().respond(tiny_http::Response::from_string(answer).with_status_code(402)).unwrap();
         });
-        let error = chat(&api, "a-key", "", "", None, |_| {}, &AtomicBool::new(false)).unwrap_err().to_string();
+        let error = chat(&api, "a-key", CHAT_MODEL, "", "", None, |_| {}, &AtomicBool::new(false)).unwrap_err().to_string();
         assert_eq!(error, "The OpenRouter account is out of credit. Add some at openrouter.ai.");
         asked.join().unwrap();
     }

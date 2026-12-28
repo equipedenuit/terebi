@@ -69,6 +69,11 @@ impl Asks {
     /// Answers `prompt` in the background; `keep` hears the whole answer.
     /// `warm` asks in Claude Code's warm session (short questions).
     fn start(&self, prompt: String, who: Who, effort: &'static str, warm: bool, keep: impl FnOnce(&str) + Send + 'static) -> u64 {
+        self.start_with(openrouter::CHAT_MODEL, prompt, who, effort, warm, keep)
+    }
+
+    /// `start`, with the model that answers where it's OpenRouter's turn.
+    pub(crate) fn start_with(&self, openrouter_model: &'static str, prompt: String, who: Who, effort: &'static str, warm: bool, keep: impl FnOnce(&str) + Send + 'static) -> u64 {
         let id = self.next.fetch_add(1, Ordering::SeqCst) + 1;
         let asking = Arc::new(Asking {
             text: Mutex::new(String::new()),
@@ -89,27 +94,14 @@ impl Asks {
                     t.push_str(piece);
                 }
             };
-            let openrouter = |key: &str| openrouter::chat(&openrouter::api_address(), key, claude::SYSTEM, &prompt, Some(effort), on_text, &asking.stop);
-            let result = match &who {
-                Who::Claude(model, fallback) => {
-                    let question = claude::Ask { prompt: &prompt, model: model.as_deref(), effort: Some(effort), warm };
-                    let (asking, openrouter) = (&asking, &openrouter);
-                    let instead = fallback.as_deref().map(|key| {
-                        move || {
-                            // What Claude Code wrote before it stopped gives way to gpt-oss's answer.
-                            if let Ok(mut t) = asking.text.lock() {
-                                t.clear();
-                            }
-                            asking.fell_back.store(true, Ordering::SeqCst);
-                            openrouter(key)
-                        }
-                    });
-                    or_instead(claude::ask(&question, on_text, &asking.stop), asking.stop.load(Ordering::SeqCst), instead)
+            let fell_back = || {
+                // What Claude Code wrote before it stopped gives way to gpt-oss's answer.
+                if let Ok(mut t) = asking.text.lock() {
+                    t.clear();
                 }
-                Who::OpenRouter(key) if key.is_empty() => Err(anyhow::anyhow!(NO_PHONE_KEY)),
-                Who::OpenRouter(key) => openrouter(key).map_err(on_phone_offline),
+                asking.fell_back.store(true, Ordering::SeqCst);
             };
-            match result {
+            match answered(&who, openrouter_model, &prompt, effort, warm, on_text, fell_back, &asking.stop) {
                 Ok(answer) => {
                     keep(&answer);
                     if let Ok(mut t) = asking.text.lock() {
@@ -141,6 +133,37 @@ impl Asks {
         if let Some(asking) = self.running.lock().ok().and_then(|r| r.get(&id).cloned()) {
             asking.stop.store(true, Ordering::SeqCst);
         }
+    }
+}
+
+/// The answer of `who` to `prompt`, waited for. `openrouter_model` answers where
+/// it's OpenRouter's turn; `fell_back` hears that it is because Claude Code couldn't.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn answered(
+    who: &Who,
+    openrouter_model: &str,
+    prompt: &str,
+    effort: &str,
+    warm: bool,
+    on_text: impl Fn(&str) + Copy,
+    fell_back: impl Fn(),
+    stop: &Arc<AtomicBool>,
+) -> Result<String> {
+    let openrouter = |key: &str| openrouter::chat(&openrouter::api_address(), key, openrouter_model, claude::SYSTEM, prompt, Some(effort), on_text, stop);
+    match who {
+        Who::Claude(model, fallback) => {
+            let question = claude::Ask { prompt, model: model.as_deref(), effort: Some(effort), warm };
+            let instead = fallback.as_deref().map(|key| {
+                let (fell_back, openrouter) = (&fell_back, &openrouter);
+                move || {
+                    fell_back();
+                    openrouter(key)
+                }
+            });
+            or_instead(claude::ask(&question, on_text, stop), stop.load(Ordering::SeqCst), instead)
+        }
+        Who::OpenRouter(key) if key.is_empty() => Err(anyhow!(NO_PHONE_KEY)),
+        Who::OpenRouter(key) => openrouter(key).map_err(on_phone_offline),
     }
 }
 
@@ -223,7 +246,7 @@ const NO_PHONE_KEY: &str = "An OpenRouter API key is needed. Add it on the PC in
 fn on_phone_offline(e: anyhow::Error) -> anyhow::Error {
     let text = format!("{e:#}");
     if cfg!(target_os = "android") && text.starts_with("OpenRouter is not reachable") {
-        return anyhow::anyhow!("The phone has no signal, or OpenRouter is down: Explain and Previously on need one. ({text})");
+        return anyhow::anyhow!("The phone has no signal, or OpenRouter is down. ({text})");
     }
     e
 }
@@ -249,11 +272,11 @@ fn spoken(lines: &[Line]) -> impl DoubleEndedIterator<Item = (usize, &Line)> {
     lines.iter().enumerate().filter(|(_, l)| !l.sign && !l.text.trim().is_empty())
 }
 
-fn one_line(text: &str) -> String {
+pub(crate) fn one_line(text: &str) -> String {
     text.split('\n').map(str::trim).filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" ")
 }
 
-fn show_title(show: &Show) -> String {
+pub(crate) fn show_title(show: &Show) -> String {
     if !show.title_native.is_empty() && show.title_native != show.title {
         format!("『{}』 ({})", show.title_native, show.title)
     } else {
@@ -261,14 +284,14 @@ fn show_title(show: &Show) -> String {
     }
 }
 
-fn names_line(backend: &Backend, show: &Show, text: &str) -> String {
+pub(crate) fn names_line(backend: &Backend, show: &Show, text: &str) -> String {
     let Some(cast) = names::cast_for(backend, show) else { return String::new() };
     let named = names::named_in(&cast, text, 25);
     if named.is_empty() { String::new() } else { format!("\nCharacters named in them, from AniList: {}.", named.join(", ")) }
 }
 
 /// `lines[index]` for a prompt, with the dialogue just before it.
-fn line_in_context(show_title: &str, number: i64, lines: &[Line], index: usize, names: &str) -> String {
+pub(crate) fn line_in_context(show_title: &str, number: i64, lines: &[Line], index: usize, names: &str) -> String {
     let line = &lines[index];
     let before: Vec<String> = spoken(&lines[..index])
         .filter(|(_, l)| l.start >= line.start - 90.0)

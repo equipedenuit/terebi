@@ -219,6 +219,8 @@
     { label: "Folder for converted episodes", page: "library", group: "disk", words: "disk space" },
     { label: "Jimaku", page: "subtitles", group: "finding" },
     { label: "Subtitle size", page: "subtitles", group: "finding" },
+    { label: "Show translations", page: "subtitles", group: "finding", words: "translate french english both" },
+    { label: "Translation language", page: "subtitles", group: "finding", words: "translate french english" },
     { label: "Generated subtitles", page: "subtitles", group: "machine", words: "kanaria openrouter model mai-transcribe elevenlabs" },
     { label: "Play next episode automatically", page: "playing", group: "play", words: "autoplay countdown" },
     { label: "Resume when the dictionary is closed", page: "playing", group: "play", words: "lookup pause word popup" },
@@ -634,6 +636,17 @@
   </label>
 {/snippet}
 
+{#snippet translations()}
+  {@render toggle("player.translation", false, "Show translations", "Below the Japanese, for lines already translated.")}
+  <label class="row">
+    <span class="what"><b>Translation language</b></span>
+    <select class="input ctl" value={str("translate.language", "fr")} onchange={(e) => set("translate.language", e.currentTarget.value)}>
+      <option value="fr">French</option>
+      <option value="en">English</option>
+    </select>
+  </label>
+{/snippet}
+
 {#snippet episodes()}
   {@render toggle("player.autoplay", true, "Play next episode automatically", "")}
   {@render toggle("player.resumeAfterLookup", true, "Resume when the dictionary is closed", "If off, playback stays paused to look up more words.")}
@@ -709,7 +722,7 @@
     </section>
     <section class="group">
       <h3>Subtitles</h3>
-      <div class="card">{@render subtitleLook()}{@render nameColours()}</div>
+      <div class="card">{@render subtitleLook()}{@render translations()}{@render nameColours()}</div>
     </section>
     <section class="group">
       <h3>Playback</h3>
@@ -945,6 +958,7 @@
               <a class="btn quiet" href="#api-keys" data-sveltekit-replacestate>{str("jimaku.key") ? "Change Key" : "Add Key"}</a>
             </div>
             {@render subtitleLook()}
+            {@render translations()}
           </div>
         </section>
 

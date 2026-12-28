@@ -72,6 +72,8 @@ const ME: &str = "phone.id";
 const SENT: &str = "phone.sentAt";
 /// Setting (phone): each episode's subtitles as the phone has them, by the PC's stamp.
 const LINES: &str = "phone.lines";
+/// Setting (phone): each episode's translations as the phone has them, by the PC's stamp.
+const TRANSLATIONS: &str = "phone.translations";
 /// Setting (phone): each dictionary the phone has, by its revision on the PC.
 const DICTIONARIES: &str = "phone.dictionaries";
 /// The PC's settings the phone goes by: Explain and Previously on, and cards.
@@ -485,6 +487,7 @@ fn answer(backend: &Arc<Backend>, mut request: tiny_http::Request) {
         }),
         ["progress"] => backend.db.take_progress(&body).map(|()| json!({})),
         ["lines", id] => id.parse().map_err(|_| anyhow!("bad episode")).map(|id| json!(jobs::read_lines(backend, id))),
+        ["translations", id] => id.parse().map_err(|_| anyhow!("bad episode")).and_then(|id: i64| Ok(json!(backend.db.translations(id)?))),
         ["episode", id] => id.parse().map_err(|_| anyhow!("bad episode")).and_then(|id| episode_extra(backend, id)),
         ["video", id] => {
             let file = id.parse().map_err(|_| anyhow!("bad episode")).and_then(|id| phone_file(backend, id).ok_or_else(|| anyhow!("The episode is not ready")));
@@ -590,6 +593,7 @@ fn lines_stamp(backend: &Backend, id: i64) -> String {
 fn library(backend: &Backend) -> Result<Value> {
     let reached = backend.db.all_reached()?;
     let making = lock(&backend.phone.making).clone();
+    let translated = backend.db.translation_stamps()?;
     let mut shows = Vec::new();
     for show in backend.db.shows()? {
         let episodes: Vec<Value> = backend
@@ -610,6 +614,7 @@ fn library(backend: &Backend) -> Result<Value> {
                     "reached": reached.get(&e.id).copied().unwrap_or(0.0),
                     "ready": e.media_state == "ready",
                     "lines": lines_stamp(backend, e.id),
+                    "translations": translated.get(&e.id),
                     "phone": { "state": state, "progress": made.progress, "error": made.error, "size": size, "ext": ext, "plan": made.plan },
                     "rip": e.size,
                 })
@@ -1170,7 +1175,9 @@ pub fn pc_library(backend: &Backend) -> Result<Value> {
 /// nothing of them yet (they're being got).
 fn take_library(backend: &Backend, library: &Value, also: &[i64]) -> Result<()> {
     let have: Vec<i64> = backend.db.shows()?.iter().map(|s| s.id).collect();
-    let mut stamps = backend.db.setting(LINES)?.and_then(|v| v.as_object().cloned()).unwrap_or_default();
+    let kept = |key| -> Result<serde_json::Map<String, Value>> { Ok(backend.db.setting(key)?.and_then(|v| v.as_object().cloned()).unwrap_or_default()) };
+    let mut stamps = kept(LINES)?;
+    let mut translated = kept(TRANSLATIONS)?;
     for entry in library["shows"].as_array().into_iter().flatten() {
         let show: Show = serde_json::from_value(entry["show"].clone())?;
         if !have.contains(&show.id) && !also.contains(&show.id) {
@@ -1210,12 +1217,33 @@ fn take_library(backend: &Backend, library: &Value, also: &[i64]) -> Result<()> 
                     stamps.insert(id.to_string(), json!(stamp));
                 }
             }
+            let stamp = e["translations"].as_str().unwrap_or_default();
+            if !stamp.is_empty() && translated.get(&id.to_string()).and_then(Value::as_str) != Some(stamp) && take_translations(backend, id).is_ok() {
+                translated.insert(id.to_string(), json!(stamp));
+            }
         }
     }
     backend.db.set_setting(LINES, &Value::Object(stamps))?;
+    backend.db.set_setting(TRANSLATIONS, &Value::Object(translated))?;
     for (key, value) in library["settings"].as_object().into_iter().flatten() {
         if SHARED_SETTINGS.contains(&key.as_str()) {
             backend.db.set_setting(key, value)?;
+        }
+    }
+    Ok(())
+}
+
+/// Takes in the translations the PC has of an episode's lines, where the
+/// phone has none of the line as it reads now.
+pub fn take_translations(backend: &Backend, id: i64) -> Result<()> {
+    let theirs: Vec<(String, i64, String, String, String)> = serde_json::from_value(ask(backend, &format!("translations/{id}"), None)?)?;
+    let mut here = HashMap::new();
+    for (kind, line, about, text, extra) in theirs {
+        if !here.contains_key(&kind) {
+            here.insert(kind.clone(), backend.db.answers_of(id, &kind)?);
+        }
+        if !here[&kind].get(&line).is_some_and(|a| a.about == about && a.extra == extra) {
+            backend.db.save_answer(id, &kind, line, &about, &text, &extra)?;
         }
     }
     Ok(())

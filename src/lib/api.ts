@@ -442,6 +442,16 @@ export interface SeekSheet {
   rows: number;
 }
 
+/** An episode's lines translated so far (translations), by their place, of `total` to translate. */
+export interface Translations {
+  language: string;
+  lines: Record<number, string>;
+  total: number;
+  running: boolean;
+  /** Why it ended early. */
+  error: string;
+}
+
 /** An answer from Claude being written (ask), or written (text, done). */
 export interface AskProgress {
   ask?: number;
