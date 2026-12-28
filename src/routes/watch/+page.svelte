@@ -131,7 +131,8 @@
     unmark();
     lookRun++;
     cursor = null;
-    if (look?.resume) video?.play().catch(() => {});
+    if (look && resumeAfterLookup && (look.resume || pausedByHover)) video?.play().catch(() => {});
+    if (look) pausedByHover = false;
     look = null;
   }
 
@@ -492,6 +493,8 @@
   /** What's after the ending: a scene, or a preview of the next episode. */
   const after = $derived(afterCredits(view?.ending, duration, view?.chapters ?? []));
   const autoplay = $derived(settings["player.autoplay"] !== false);
+  /** Whether the video carries on when the dictionary is closed, or stays paused for more words of the line. */
+  const resumeAfterLookup = $derived(settings["player.resumeAfterLookup"] !== false);
   const skipEndings = $derived(settings["player.skipEndings"] === true);
   /** The next episode starts as this one ends, without the end card, when it's ready to. */
   const straightOn = $derived(settings["player.endCard"] !== true && autoplay && !!view?.next?.ready);
@@ -2011,7 +2014,11 @@
     popupOpen = true;
     clearResume();
   };
-  const popupHidden = () => (popupOpen = false);
+  const popupHidden = () => {
+    popupOpen = false;
+    // It stays paused, for more words of the line.
+    if (!resumeAfterLookup) pausedByHover = false;
+  };
 
   onMount(() => {
     app.dark = true;
@@ -2514,7 +2521,10 @@
   .subnote { display: inline-flex; align-items: center; gap: 6px; font: 500 12.5px/1 var(--font-ui); color: var(--vid-ink-2); margin-right: 4px; white-space: nowrap; }
   .subnote :global(svg) { width: 13px; height: 13px; color: var(--vid-ok); }
   .pctl { position: absolute; left: 0; right: 0; bottom: 0; z-index: 6; padding: 46px 16px 8px; background: linear-gradient(180deg, transparent, rgba(0, 0, 0, .75)); transition: opacity .25s; }
-  .player.idle .ptop, .player.idle .pctl { opacity: 0; pointer-events: none; }
+  /* Its shade above the controls lets a touch through to the subtitles under it. */
+  .pctl { pointer-events: none; }
+  .pctl > :global(*) { pointer-events: auto; }
+  .player.idle .ptop, .player.idle .pctl, .player.idle .pctl > :global(*) { opacity: 0; pointer-events: none; }
   .seek { position: relative; height: 22px; cursor: pointer; margin: 0 6px; touch-action: none; }
   .seek .track { position: absolute; left: 0; right: 0; top: 10px; height: 3px; border-radius: 2px; background: rgba(255, 255, 255, .22); overflow: hidden; }
   .seek:hover .track { height: 5px; top: 9px; }
@@ -2665,7 +2675,7 @@
      press through to the picture, which drags the window. */
   .player.compact .wide { display: none; }
   .player.compact:not(:hover) .ptop, .player.compact:not(:hover) .pctl { opacity: 0; }
-  .player.compact .ptop, .player.compact .pctl { pointer-events: none; }
+  .player.compact .ptop, .player.compact .pctl, .player.compact .pctl > :global(*) { pointer-events: none; }
   .player.compact:hover:not(.idle) .ptop .pbtn, .player.compact:hover:not(.idle) .pctl .pbtn, .player.compact:hover:not(.idle) .seek { pointer-events: auto; }
   .player.compact .ptop { gap: 8px; padding: 6px 8px 22px; }
   .player.compact .ptitle { gap: 8px; }

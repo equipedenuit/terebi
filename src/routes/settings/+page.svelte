@@ -221,6 +221,7 @@
     { label: "Subtitle size", page: "subtitles", group: "finding" },
     { label: "Generated subtitles", page: "subtitles", group: "machine", words: "kanaria openrouter model mai-transcribe elevenlabs" },
     { label: "Play next episode automatically", page: "playing", group: "play", words: "autoplay countdown" },
+    { label: "Resume when the dictionary is closed", page: "playing", group: "play", words: "lookup pause word popup" },
     { label: "Skip endings", page: "playing", group: "play", words: "outro credits" },
     { label: "End card", page: "playing", group: "play", words: "summary stats countdown" },
     { label: "Episodes to convert ahead", page: "playing", group: "play" },
@@ -635,6 +636,7 @@
 
 {#snippet episodes()}
   {@render toggle("player.autoplay", true, "Play next episode automatically", "")}
+  {@render toggle("player.resumeAfterLookup", true, "Resume when the dictionary is closed", "If off, playback stays paused to look up more words.")}
   {@render toggle("player.endCard", false, "End card", "Episode statistics and an 8-second countdown to the next episode.")}
   {@render toggle("player.skipEndings", false, "Skip endings", "Scenes after the credits are still played.")}
 {/snippet}
