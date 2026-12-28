@@ -240,11 +240,11 @@
     }
   }
 
-  const FORMATS: Record<string, string> = { TV: "TV", TV_SHORT: "TV short", MOVIE: "Movie", SPECIAL: "Special", OVA: "OVA", ONA: "ONA", MUSIC: "Music" };
+  const FORMATS: Record<string, string> = { TV: "TV", TV_SHORT: "Short series", MOVIE: "Movie", SPECIAL: "Special", OVA: "OVA", ONA: "ONA", MUSIC: "Music" };
 
   function meta(a: Anime): string {
     const count = a.format !== "MOVIE" && a.episodes ? plural(a.episodes, "episode") : "";
-    return [FORMATS[a.format] ?? a.format.replace("_", " "), a.year ? String(a.year) : "", count].filter(Boolean).join(" · ");
+    return [FORMATS[a.format] ?? a.format.replace("_", " "), a.year ? String(a.year) : "", count].filter(Boolean).join(", ");
   }
 </script>
 
@@ -259,12 +259,12 @@
       <div class="sheet-head">
         {#if anime?.cover}<img class="poster" src={anime.cover} alt="" />{:else}<span class="poster none"></span>{/if}
         <div class="head-text">
-          <span class="kicker">{anime ? "Is this the anime?" : "Not matched on AniList"}</span>
-          <h3 lang={anime ? "ja" : undefined}>{anime ? anime.native || anime.romaji : result.scan.guess || "Untitled"}</h3>
-          <p>{anime ? `${anime.english || anime.romaji} · ` : ""}{plural(parts.length, "part")} in this folder, each added as a show of its own</p>
+          <span class="kicker">{anime ? "Match on AniList" : "Not found on AniList"}</span>
+          <h3>{anime ? anime.english || anime.romaji : result.scan.guess || "Untitled"}</h3>
+          <p>{plural(parts.length, "part")}</p>
           <p class="folder mono">{result.scan.folder}</p>
         </div>
-        <button type="button" class="link-btn" onclick={() => choose("anime")}>{anime ? "Choose another anime" : "Find it on AniList"}</button>
+        <button type="button" class="link-btn" onclick={() => choose("anime")}>{anime ? "Change…" : "Search AniList…"}</button>
       </div>
 
       <div class="parts scroll" role="list">
@@ -274,38 +274,38 @@
             <input type="checkbox" bind:checked={p.include} aria-label="Add {p.part.name}" />
             <span class="p-from">
               <span class="mono" title={p.part.folder}>{p.part.name}</span>
-              <small>{plural(count, "episode")}{p.files.length > count ? ` · ${p.files.length - count} left out` : ""}</small>
+              <small>{plural(count, "episode")}{p.files.length > count ? `, ${p.files.length - count} excluded` : ""}</small>
             </span>
             <span class="p-to">
               {#if p.anime}
-                <span class="p-jp" lang="ja">{p.anime.native || p.anime.romaji}</span>
-                <small>{p.anime.english || p.anime.romaji} · {meta(p.anime)}</small>
+                <span class="p-jp">{p.anime.english || p.anime.romaji}</span>
+                <small>{meta(p.anime)}</small>
               {:else}
-                <span>Not matched on AniList</span>
+                <span>Not found on AniList</span>
                 <small>Added as “{p.part.title}”</small>
               {/if}
               {#if clashIn(partNumbers(p))}
-                <small class="warn">Two files would be the same episode.</small>
+                <small class="warn">Two files have the same episode number.</small>
               {:else if p.part.note && p.anime?.id === p.part.anime?.id}
                 <small class="warn">{p.part.note}</small>
               {/if}
             </span>
-            <button type="button" class="link-btn" onclick={() => openPart(i)} title="Choose another show for it, or change its files">Change…</button>
+            <button type="button" class="link-btn" onclick={() => openPart(i)} title="Change… for it, or change its files">Change…</button>
           </div>
         {/each}
       </div>
-      {#if leftOut > 0}<p class="sheet-note">{plural(leftOut, "video")} in the folder {leftOut === 1 ? "isn’t" : "aren’t"} being added: extras, previews and whatever is unticked. Change… lists a part’s files.</p>{/if}
-      {#if !result.ffprobe}<p class="err">Telly can’t find ffprobe, so it couldn’t measure the videos. Choose ffmpeg in Settings first.</p>{/if}
+      {#if leftOut > 0}<p class="sheet-note">{plural(leftOut, "video")} excluded.</p>{/if}
+      {#if !result.ffprobe}<p class="err">FFprobe was not found. Set up FFmpeg in Settings first.</p>{/if}
       {#if error}<p class="err">{error}</p>{/if}
-      <p class="sheet-note">Telly never moves or renames the files.</p>
+      <p class="sheet-note">The files are not moved or renamed.</p>
       <div class="sheet-foot">
-        <button type="button" class="btn quiet" onclick={() => { if (result) openFolder(result); phase = "match"; }}>Add whole folder as one show</button>
+        <button type="button" class="btn quiet" onclick={() => { if (result) openFolder(result); phase = "match"; }}>Add as One Show</button>
         <button type="button" class="btn quiet" onclick={onclose}>Cancel</button>
-        <button type="button" class="btn" onclick={addParts} disabled={!partsReady}><Icon name="plus" /><span>Add {adding.length} to library</span></button>
+        <button type="button" class="btn" onclick={addParts} disabled={!partsReady}><Icon name="plus" /><span>Add {adding.length} to Library</span></button>
       </div>
     {:else if phase === "search"}
       <div class="head-text">
-        <span class="kicker">{choosing === "anime" ? "Which anime is it?" : "Which show is it?"}</span>
+        <span class="kicker">{choosing === "anime" ? "Select Anime" : "Select Show"}</span>
         <form class="searchrow" onsubmit={(e) => { e.preventDefault(); search(); }}>
           <input class="input grow" bind:value={query} placeholder="Search AniList" aria-label="Search AniList" />
           <button type="submit" class="btn" disabled={searching}>{searching ? "Searching…" : "Search"}</button>
@@ -316,18 +316,18 @@
           <button type="button" class="result" class:on={chosen?.id === a.id} onclick={() => pick(a)}>
             {#if a.cover}<img src={a.cover} alt="" />{:else}<span class="noimg"></span>{/if}
             <span class="r-body">
-              <span class="r-jp" lang="ja">{a.native || a.romaji}</span>
-              <span class="r-en">{a.english || a.romaji}</span>
+              <span class="r-jp">{a.english || a.romaji}</span>
+              <span class="r-en" lang="ja">{a.native}</span>
               <span class="r-meta">{meta(a)}</span>
             </span>
           </button>
         {:else}
-          <p class="sheet-note">{searched ? `Nothing found for “${searched}”. Try another name.` : "Nothing found yet. Try another name."}</p>
+          <p class="sheet-note">{searched ? `No results for “${searched}”.` : "No results."}</p>
         {/each}
       </div>
       <div class="sheet-foot">
         {#if choosing === "show"}
-          <button type="button" class="btn quiet" onclick={() => pick(null)}>Add without AniList</button>
+          <button type="button" class="btn quiet" onclick={() => pick(null)}>Add Without AniList</button>
         {/if}
         <button type="button" class="btn quiet" onclick={() => (phase = choosing === "anime" ? "parts" : "match")}>Back</button>
       </div>
@@ -336,30 +336,30 @@
       <div class="sheet-head">
         {#if chosen?.cover}<img class="poster" src={chosen.cover} alt="" />{:else}<span class="poster none"></span>{/if}
         <div class="head-text">
-          <span class="kicker">{chosen ? "Is this the show?" : "Not matched on AniList"}</span>
+          <span class="kicker">{chosen ? "Match on AniList" : "Not found on AniList"}</span>
           {#if chosen}
-            <h3 lang="ja">{chosen.native || chosen.romaji}</h3>
-            <p>{chosen.english || chosen.romaji} · {meta(chosen)}</p>
+            <h3>{chosen.english || chosen.romaji}</h3>
+            <p>{meta(chosen)}</p>
           {:else}
             <h3>{part ? part.title : result.scan.guess || "Untitled"}</h3>
-            <p>Telly can still play it, but may not find subtitles for it.</p>
+            <p>Subtitles may not be found.</p>
           {/if}
           <p class="folder mono">{part ? part.name : result.scan.folder}</p>
         </div>
-        <button type="button" class="link-btn" onclick={() => choose("show")}>{chosen ? "Choose another show" : "Find it on AniList"}</button>
+        <button type="button" class="link-btn" onclick={() => choose("show")}>{chosen ? "Change…" : "Search AniList…"}</button>
       </div>
 
       <div class="map-top">
         <b>{plural(included.length, "episode")}</b>
-        <span>{byOrder ? "In folder order. Drag rows to reorder them." : "Numbered from the file names."}</span>
+        <span>{byOrder ? "In folder order. Drag rows to reorder." : "Numbered by file name."}</span>
         {#if byOrder}
-          <label class="start">Starts at episode <input class="input" type="number" min="1" bind:value={startAt} /></label>
+          <label class="start">First episode <input class="input" type="number" min="1" bind:value={startAt} /></label>
         {:else}
-          <button type="button" class="link-btn" onclick={() => (byOrder = true)}>Number in folder order</button>
+          <button type="button" class="link-btn" onclick={() => (byOrder = true)}>Number in Folder Order</button>
         {/if}
       </div>
       <div class="map" role="list">
-        <div class="map-row head"><span></span><span>File</span><span>Length</span><span>Becomes</span></div>
+        <div class="map-row head"><span></span><span>File</span><span>Length</span><span>Episode</span></div>
         {#each visible as f, i (f.path)}
           <div
             class="map-row"
@@ -374,8 +374,8 @@
             <span class="grip" aria-hidden="true">{#if f.include}<Icon name="grip" />{/if}</span>
             <span class="f" title={f.path}>{f.rel}</span>
             <span class="len">{f.duration > 0 ? clock(f.duration) : "?"}</span>
-            <button type="button" class="to" class:out={!f.include} title={f.include ? "Leave it out" : f.reason || "Add it back"} onclick={() => (f.include = !f.include)}>
-              {#if f.include}Episode {numbers[files.indexOf(f)]}{:else}Left out{#if f.reason} · {f.reason}{/if}{/if}
+            <button type="button" class="to" class:out={!f.include} title={f.include ? "Exclude" : f.reason || "Include"} onclick={() => (f.include = !f.include)}>
+              {#if f.include}Episode {numbers[files.indexOf(f)]}{:else}Excluded{#if f.reason}: {f.reason}{/if}{/if}
             </button>
           </div>
         {/each}
@@ -383,39 +383,40 @@
           <button type="button" class="map-more" onclick={() => (showAll = true)}>Show All {files.length} Files</button>
         {/if}
       </div>
-      {#if !result.ffprobe}<p class="err">Telly can’t find ffprobe, so it couldn’t measure the videos. Choose ffmpeg in Settings first.</p>{/if}
-      {#if clash}<p class="err">Two files would be the same episode. Leave one out, or number them in order.</p>{/if}
+      {#if !result.ffprobe}<p class="err">FFprobe was not found. Set up FFmpeg in Settings first.</p>{/if}
+      {#if clash}<p class="err">Two files have the same episode number. Exclude one, or number them in order.</p>{/if}
       {#if error}<p class="err">{error}</p>{/if}
       {#if part}
         <div class="sheet-foot">
           <button type="button" class="btn" onclick={closePart}>Done</button>
         </div>
       {:else}
-        <p class="sheet-note">Telly never moves or renames the files.</p>
+        <p class="sheet-note">The files are not moved or renamed.</p>
         <div class="sheet-foot">
           {#if parts.length > 1}
-            <button type="button" class="btn quiet" onclick={() => (phase = "parts")}>Show its {parts.length} parts</button>
+            <button type="button" class="btn quiet" onclick={() => (phase = "parts")}>Show {parts.length} Parts</button>
           {/if}
           <button type="button" class="btn quiet" onclick={onclose}>Cancel</button>
-          <button type="button" class="btn" onclick={add} disabled={included.length === 0 || clash}><Icon name="plus" /><span>Add to library</span></button>
+          <button type="button" class="btn" onclick={add} disabled={included.length === 0 || clash}><Icon name="plus" /><span>Add to Library</span></button>
         </div>
       {/if}
     {:else}
-      <p class="err">{error || "Telly couldn’t read that folder."}</p>
+      <p class="err">{error || "The folder could not be read."}</p>
       <div class="sheet-foot"><button type="button" class="btn quiet" onclick={onclose}>Close</button></div>
     {/if}
   </div>
 </div>
 
 <style>
+  .sheet .input, .sheet .btn.quiet { background: var(--sunk); }
   .busy { display: flex; align-items: center; gap: 12px; padding: 20px 4px; color: var(--ink-2); }
   .kicker { font-size: 12.5px; color: var(--ink-3); }
   .head-text { display: grid; gap: 4px; min-width: 0; }
-  .head-text h3 { font: 800 25px/1.2 var(--font-jp-title); margin: 2px 0; }
+  .head-text h3 { font: 700 21px/1.25 var(--font-ui); margin: 2px 0; }
   .head-text p { font-size: 13.5px; color: var(--ink-2); }
   .folder { font-size: 12px; color: var(--ink-3) !important; overflow-wrap: anywhere; }
   .sheet-head { display: grid; grid-template-columns: 86px minmax(0, 1fr) auto; gap: 18px; align-items: center; }
-  .poster { width: 86px; aspect-ratio: 135 / 190; object-fit: cover; border-radius: 3px; box-shadow: 0 12px 22px -14px rgba(0, 0, 0, .6); background: var(--sunk); }
+  .poster { width: 86px; aspect-ratio: 135 / 190; object-fit: cover; border-radius: 8px; background: var(--sunk); }
   .poster.none { display: block; }
   .parts { border-top: 1px solid var(--rule); max-height: 420px; overflow: auto; }
   .part { display: grid; grid-template-columns: 18px minmax(0, 5fr) minmax(0, 6fr) auto; gap: 12px; align-items: center; padding: 9px 4px; border-bottom: 1px solid var(--rule); font-size: 13px; }
@@ -450,7 +451,7 @@
   .result:hover, .result.on { background: var(--sunk); }
   .result img, .result .noimg { width: 46px; aspect-ratio: 135 / 190; object-fit: cover; border-radius: 2px; background: var(--sunk); display: block; }
   .r-body { display: grid; gap: 2px; min-width: 0; }
-  .r-jp { font: 800 15px/1.25 var(--font-jp-title); }
+  .r-jp { font: 700 14.5px/1.3 var(--font-ui); }
   .r-en { font-size: 13px; }
   .r-meta { font-size: 12px; color: var(--ink-3); }
 </style>

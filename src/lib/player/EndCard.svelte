@@ -27,17 +27,17 @@
     onplaynext: () => void;
   } = $props();
 
-  /** What's next, by name: "Episode 5", or the next season's first ("Overlord II · Episode 1") after a show's last. */
+  /** What's next, by name: "Episode 5", or the next season's first ("Overlord II, Episode 1") after a show's last. */
   function nextName(next: EpisodeLite): string {
     if (!next.show) return `Episode ${next.number}`;
-    return next.movie ? next.show : `${next.show} · Episode ${next.number}`;
+    return next.movie ? next.show : `${next.show}, Episode ${next.number}`;
   }
 </script>
 
 <div class="endov">
   <div class="end-card" data-pad-scope>
-    <span class="small">{view.movie ? view.show.title : `Episode ${view.episode.number}`} done{sat.seconds > 30 ? ` · logged to Tidepool` : ""}</span>
-    <h3>{view.next ? `Next: ${nextName(view.next)}` : `That’s the last episode here`}</h3>
+    <span class="small">{view.movie ? view.show.title : `Episode ${view.episode.number}`}{" "}finished</span>
+    <h3>{view.next ? `Next: ${nextName(view.next)}` : "Last Episode"}</h3>
     <div class="end-stats">
       <div><b>{Math.round(sat.seconds / 60)}</b><span>minutes</span></div>
       <div><b>{sat.lines}</b><span>lines</span></div>
@@ -45,16 +45,16 @@
       <div><b>{sat.cards}</b><span>cards</span></div>
     </div>
     {#if view.next && !view.next.ready}
-      <p class="small">{nextName(view.next)} is getting ready{view.next.mediaState === "working" ? ` · ${Math.round(view.next.mediaProgress * 100)}%` : ""}. It’ll start when it can.</p>
+      <p class="small">Preparing {nextName(view.next)}{view.next.mediaState === "working" ? `, ${Math.round(view.next.mediaProgress * 100)}%` : ""}</p>
     {/if}
     <div class="end-actions">
-      <button type="button" class="btn quiet" onclick={onlibrary}>Open library</button>
+      <button type="button" class="btn quiet" onclick={onlibrary}>Open Library</button>
       {#if more}
-        <button type="button" class="btn quiet" onclick={onkeepwatching}>{more.preview ? "Watch the preview" : "Watch the scene after the credits"}</button>
+        <button type="button" class="btn quiet" onclick={onkeepwatching}>{more.preview ? "Watch Preview" : "Watch Scene After Credits"}</button>
       {/if}
       {#if view.next}
         <button type="button" class="btn quiet" onclick={onstop} disabled={countdown === null}>Stop</button>
-        <button type="button" class="btn" data-pad-first onclick={onplaynext} disabled={!view.next.ready}><Icon name="play" /><span>Play now</span></button>
+        <button type="button" class="btn" data-pad-first onclick={onplaynext} disabled={!view.next.ready}><Icon name="play" /><span>Play Now</span></button>
       {/if}
     </div>
     {#if countdown !== null}

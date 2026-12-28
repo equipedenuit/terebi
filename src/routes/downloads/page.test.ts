@@ -36,8 +36,8 @@ it("opened by Download… on an anime, searches for it and says where it goes", 
   shown = mount(Page, { target: document.body });
   await vi.waitFor(() => {
     flushSync();
-    expect(document.body.textContent).toContain("Into D:\\Anime\\Mushishi");
-    expect(document.body.textContent).toContain("Download all");
+    expect(document.body.textContent).toContain("D:\\Anime\\Mushishi");
+    expect(document.body.textContent).toContain("Download All");
     expect(document.body.textContent).toContain("[Group] Mushishi (1080p)");
   });
   expect(asked).toContainEqual(["placeDownload", { title: "Mushishi", anilistId: 457, library: null }]);

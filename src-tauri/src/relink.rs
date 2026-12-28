@@ -209,7 +209,7 @@ fn a_folder(folder: &str) -> Result<String> {
 /// on its page). With `apply`, the show is pointed there and its episodes
 /// found at their files; without, nothing changes.
 pub fn show(backend: &Backend, id: i64, folder: &str, apply: bool) -> Result<ShowMove> {
-    let show = backend.db.show(id)?.ok_or_else(|| anyhow!("That show isn’t in Telly any more"))?;
+    let show = backend.db.show(id)?.ok_or_else(|| anyhow!("The show is no longer in the library"))?;
     let found = look(backend, &show, &a_folder(folder)?)?;
     if apply {
         relink(backend, std::slice::from_ref(&found))?;

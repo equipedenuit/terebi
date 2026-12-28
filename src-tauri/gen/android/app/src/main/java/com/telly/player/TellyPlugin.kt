@@ -58,14 +58,14 @@ class TellyPlugin(private val activity: Activity) : Plugin(activity) {
     page = webView
   }
 
-  /** The player takes the whole screen, sideways, with the screen kept on; or gives it back. Android's bars stay hidden either way (MainActivity). */
+  /** The player takes the whole screen, sideways, with the screen kept on; or gives it back. */
   @Command
   fun immersive(invoke: Invoke) {
     val on = invoke.parseArgs(ImmersiveArgs::class.java).on
     activity.runOnUiThread {
       (activity as? MainActivity)?.let {
         it.wholeScreen = on
-        it.hideBars()
+        it.setBars()
       }
       val window = activity.window
       if (on) {
@@ -79,6 +79,13 @@ class TellyPlugin(private val activity: Activity) : Plugin(activity) {
       ViewCompat.requestApplyInsets(content)
       invoke.resolve(JSObject())
     }
+  }
+
+  /** Episodes are coming from the PC, or no longer. */
+  @Command
+  fun getting(invoke: Invoke) {
+    GettingService.run(activity, invoke.parseArgs(ImmersiveArgs::class.java).on)
+    invoke.resolve(JSObject())
   }
 
   /** Brings up Android's keyboard for the field a controller pressed A on, which a touch does by itself. */

@@ -11,9 +11,8 @@ let looked = false;
  *  Just after a backup was restored, it says so, and goes to Settings →
  *  Moved rips when shows' rips aren't where the backup has them. */
 export async function load() {
-  // The phone has its own Library: the shows it got from your PC.
-  if (onPhone) redirect(307, "/phone");
-  if (looked) return;
+  // The phone is set up by the PC it connects to.
+  if (onPhone || looked) return;
   looked = true;
   const settings = await callKept<Settings>("settings").catch(() => null);
   const restored = settings?.["backup.restored"] as Backup | undefined;
@@ -22,10 +21,10 @@ export async function load() {
     await call("setSetting", { key: "backup.restored", value: null }).catch(() => {});
     await call("setSetting", { key: "backup.restoreFailed", value: null }).catch(() => {});
   }
-  if (failed) toast({ key: "restore", state: "failed", title: "Your backup wasn’t restored", text: `Your library is as it was. ${failed}` });
+  if (failed) toast({ key: "restore", state: "failed", title: "Could not restore the backup", text: `The library was not changed. ${failed}` });
   if (restored) {
     const made = new Intl.DateTimeFormat(undefined, { dateStyle: "long" }).format(restored.madeAt);
-    toast({ key: "restore", state: "done", title: "Your library is back", text: `As it was on ${made}, with ${plural(restored.shows, "show")}.` }, 10000);
+    toast({ key: "restore", state: "done", title: "Backup restored", text: `${made}, ${plural(restored.shows, "show")}` }, 10000);
     const away = await call<MissingRips[]>("missingRips").catch(() => []);
     if (away.length) redirect(307, "/settings?restored#moved");
   }

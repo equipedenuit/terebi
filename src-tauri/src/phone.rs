@@ -2,17 +2,20 @@
 //! phone gives back how far you got.
 //!
 //! On the PC, Settings → Your phone turns on a small server on the home
-//! network (port 8775), which a phone pairs with once by a six-figure code. It
-//! lists your shows and their ready episodes, makes each one you pick into an
+//! network (port 8775). A phone signed in to the same Tailscale account as
+//! the PC is let in as it is (tailnet.rs); any other pairs once by a
+//! six-figure code. It lists your shows and their ready episodes, makes each one you pick into an
 //! MP4 the phone plays (H.264, its Japanese audio only), and hands it over by
 //! byte ranges, so a copy that stops carries on where it stopped. It sends the
 //! subtitles of every episode (Previously on tells the story from them), your
 //! dictionaries and the settings the phone needs, and takes back where you
 //! got to, what you watched and what Claude said.
 //!
-//! On the phone, Get from PC finds the PC (or is told its address), and the
+//! On the phone, `connect` finds the PC (or is told its address), and the
 //! shows you get something of go in the phone's own library under the PC's
-//! ids. Watched copies stay until room is wanted for new ones.
+//! ids. The phone also asks the PC for what its own pages show (`pc_call`), and
+//! `follow` gets the next episodes of what you're watching, or had the PC
+//! download from the phone, as the PC has them. Watched copies stay until room is wanted for new ones.
 
 use crate::backend::Backend;
 use crate::db::{Episode, Show};
@@ -28,7 +31,8 @@ use std::sync::{Arc, Condvar, Mutex};
 use std::time::Duration;
 
 /// Where the PC listens, for the phone's calls and for its "where are you?".
-pub const PORT: u16 = 8775;
+/// The dev server has a port of its own, to run beside the installed Telly.
+pub const PORT: u16 = if cfg!(feature = "devserver") { 8785 } else { 8775 };
 /// Setting (PC): whether the PC is lending episodes to a phone.
 const SHARE: &str = "phone.share";
 /// Setting (PC): the code a phone pairs with.
@@ -37,6 +41,31 @@ const CODE: &str = "phone.code";
 const PHONES: &str = "phone.phones";
 /// Setting (phone): the PC it's paired with, {address, token, name}.
 const PC: &str = "phone.pc";
+/// Setting (phone): the shows downloaded from the phone, whose episodes it gets as they're ready: ["anilist:<id>", "show:<id>"].
+const WANTED: &str = "phone.wanted";
+/// Setting (phone): the episodes asked for that aren't on the phone yet, kept through a restart.
+const ASKED: &str = "phone.asked";
+/// Setting (phone): the episodes whose copy you removed, which aren't got again by themselves.
+const REMOVED: &str = "phone.removed";
+/// Setting (phone): what its WebView plays, as it last said.
+const PLAYS: &str = "phone.plays";
+/// Setting (phone): whether the next episodes are got by themselves.
+const AUTO_GET: &str = "phone.autoGet";
+/// How many episodes ahead of you the phone gets by itself.
+const AHEAD: usize = 3;
+/// The PC's address the phone tries first, when it was built with one.
+const BUILT_FOR: Option<&str> = option_env!("TELLY_PC");
+/// What a phone may ask of the PC's backend: what its pages show, and downloading.
+const PC_COMMANDS: [&str; 27] = [
+    "library", "show", "showAbout", "activity", "queue", "searchAnilist", "searchNyaa", "everyEpisode", "placeDownload", "download",
+    "downloads", "pauseDownload", "removeDownload", "follow", "searchShows", "searchPicks", "recommendations", "chartPage",
+    "hideRecommendation", "unhideRecommendation", "stats", "showStats", "markWatched", "retrySubs",
+    "planned", "addPlanned", "removePlanned",
+];
+/// Those whose last answer the phone keeps, to show while the PC is out of reach.
+const KEPT: [&str; 6] = ["library", "show", "showAbout", "stats", "showStats", "planned"];
+/// How long the PC isn't asked again for what the phone keeps, once it didn't answer.
+const AWAY: Duration = Duration::from_secs(10);
 /// Setting (phone): its own id, which the PC knows it by among the phones paired.
 const ME: &str = "phone.id";
 /// Setting (phone): when progress was last given to the PC (unix ms).
@@ -46,9 +75,10 @@ const LINES: &str = "phone.lines";
 /// Setting (phone): each dictionary the phone has, by its revision on the PC.
 const DICTIONARIES: &str = "phone.dictionaries";
 /// The PC's settings the phone goes by: Explain and Previously on, and cards.
-const SHARED_SETTINGS: [&str; 11] = [
+const SHARED_SETTINGS: [&str; 12] = [
     "openrouter.key", "openrouter.model", "claude.language", "anki.noteType", "anki.deck", "clip.padding", "subs.size",
     "anki.field.sentence", "anki.field.picture", "anki.field.audio", "anki.field.info",
+    "nyaa.site",
 ];
 /// What the phone says to find a PC, and the start of the PC's answer.
 const HELLO: &[u8] = b"telly-phone?";
@@ -70,8 +100,13 @@ pub struct Phone {
     /// Phone: what its WebView said it plays, for the PC to go by.
     plays: Mutex<Plays>,
     get_wake: Condvar,
+    /// Phone: how far the PC is with the downloads the phone waits for (0 to 1), while there are any.
+    downloading: Mutex<Option<f64>>,
+    follow_wake: (Mutex<bool>, Condvar),
     /// Phone: the PC said it doesn't know this phone any more.
     forgotten: AtomicBool,
+    /// Phone: when the PC last didn't answer, until it answers again.
+    away: Mutex<Option<std::time::Instant>>,
 }
 
 /// Wrong codes in a row, and until when no other is looked at.
@@ -193,7 +228,13 @@ pub(crate) fn random() -> u64 {
 }
 
 fn computer_name() -> String {
-    std::env::var("COMPUTERNAME").or_else(|_| std::env::var("HOSTNAME")).unwrap_or_else(|_| "Your PC".into())
+    std::env::var("COMPUTERNAME")
+        .or_else(|_| std::env::var("HOSTNAME"))
+        .ok()
+        .or_else(|| std::fs::read_to_string("/etc/hostname").ok())
+        .map(|name| name.trim().to_string())
+        .filter(|name| !name.is_empty())
+        .unwrap_or_else(|| "PC".into())
 }
 
 // ---- the PC ---------------------------------------------------------------
@@ -237,12 +278,22 @@ fn phone_file(backend: &Backend, id: i64) -> Option<PathBuf> {
 
 /// Settings → Your phone: whether it's on, the code to pair with, and the
 /// addresses the phone can reach this PC at.
+/// Whether the PC answers phones: as you set it, and until you have, when
+/// Tailscale is connected, as only your own devices are let in without a code.
+fn shares(backend: &Backend) -> bool {
+    match backend.db.setting(SHARE).ok().flatten().and_then(|v| v.as_bool()) {
+        Some(on) => on,
+        None => crate::tailnet::address().is_some(),
+    }
+}
+
 pub fn sharing_state(backend: &Backend) -> Value {
-    let on = backend.db.setting_bool(SHARE, false);
+    let on = shares(backend);
     let phones = backend.db.setting(PHONES).ok().flatten().unwrap_or(json!([]));
     let names: Vec<Value> = phones.as_array().into_iter().flatten().map(|p| json!({ "id": known_by(p), "name": p["name"], "at": p["at"] })).collect();
     json!({
         "on": on,
+        "tailscale": crate::tailnet::address().map(|ip| ip.to_string()),
         "listening": backend.phone.sharing.load(Ordering::SeqCst),
         "code": if on { backend.db.setting_str(CODE) } else { String::new() },
         "addresses": if on { addresses() } else { Vec::new() },
@@ -333,7 +384,7 @@ pub fn start_sharing(backend: Arc<Backend>) {
     std::thread::Builder::new()
         .name("telly-phone".into())
         .spawn(move || loop {
-            if backend.db.setting_bool(SHARE, false) {
+            if shares(&backend) {
                 if let Err(e) = serve(&backend) {
                     eprintln!("phone: the server stopped: {e:#}");
                 }
@@ -357,13 +408,13 @@ fn serve(backend: &Arc<Backend>) -> Result<()> {
         while !stop_udp.load(Ordering::SeqCst) {
             if let Ok((n, from)) = udp.recv_from(&mut buffer) {
                 if &buffer[..n] == HELLO {
-                    let answer = json!({ "telly": for_udp.db.setting_bool(SHARE, false), "name": computer_name(), "port": PORT });
+                    let answer = json!({ "telly": shares(&for_udp), "name": computer_name(), "port": PORT, "tailscale": crate::tailnet::address().map(|ip| ip.to_string()) });
                     let _ = udp.send_to(answer.to_string().as_bytes(), from);
                 }
             }
         }
     });
-    while backend.db.setting_bool(SHARE, false) {
+    while shares(backend) {
         if let Ok(Some(request)) = server.recv_timeout(Duration::from_secs(1)) {
             let backend = backend.clone();
             std::thread::spawn(move || answer(&backend, request));
@@ -388,12 +439,15 @@ fn header_value(headers: &[tiny_http::Header], name: &str) -> Option<String> {
     headers.iter().find(|h| h.field.as_str().as_str().eq_ignore_ascii_case(name)).map(|h| h.value.as_str().to_string())
 }
 
-fn answer(backend: &Backend, mut request: tiny_http::Request) {
+fn answer(backend: &Arc<Backend>, mut request: tiny_http::Request) {
     let url = request.url().to_string();
     let (path, query) = url.split_once('?').unwrap_or((&url, ""));
     let path = percent_encoding::percent_decode_str(path).decode_utf8_lossy().into_owned();
     let token = header_value(request.headers(), "Authorization").and_then(|v| v.strip_prefix("Bearer ").map(str::to_string));
     let range = header_value(request.headers(), "Range");
+    // Only Telly says X-Telly: a browser lets no website's page send it here.
+    let from_telly = header_value(request.headers(), "X-Telly").is_some() && header_value(request.headers(), "Host").is_some_and(|host| crate::tailnet::own_host(&host));
+    let from = request.remote_addr().map(|a| a.ip()).filter(|_| from_telly);
     let mut read = |most: u64| -> Value {
         let mut body = Vec::new();
         let _ = request.as_reader().take(most).read_to_end(&mut body);
@@ -409,8 +463,8 @@ fn answer(backend: &Backend, mut request: tiny_http::Request) {
         });
         return;
     }
-    if !paired(backend, token.as_deref()) {
-        let _ = request.respond(json_response(401, &json!({ "error": "This phone isn’t paired with Telly on the PC. Pair it again with the code in Settings → Your phone." })));
+    if !paired(backend, token.as_deref()) && !from.is_some_and(crate::tailnet::own_device) {
+        let _ = request.respond(json_response(401, &json!({ "error": "This device is not signed in to the same Tailscale account as the PC." })));
         return;
     }
     let body = read(64 * 1024 * 1024);
@@ -418,6 +472,7 @@ fn answer(backend: &Backend, mut request: tiny_http::Request) {
         ["hello"] => Ok(json!({ "name": computer_name() })),
         ["library"] => library(backend),
         ["make"] => make(backend, &body),
+        ["call"] => called(backend, &body),
         ["got", id] => id.parse().map_err(|_| anyhow!("bad episode")).map(|id| {
             // Only a copy made for the phone goes: an episode sent as it is is your rip (or Telly's copy of it).
             if let Some(file) = phone_file(backend, id).filter(|f| f.starts_with(phone_dir(backend))) {
@@ -430,7 +485,7 @@ fn answer(backend: &Backend, mut request: tiny_http::Request) {
         ["lines", id] => id.parse().map_err(|_| anyhow!("bad episode")).map(|id| json!(jobs::read_lines(backend, id))),
         ["episode", id] => id.parse().map_err(|_| anyhow!("bad episode")).and_then(|id| episode_extra(backend, id)),
         ["video", id] => {
-            let file = id.parse().map_err(|_| anyhow!("bad episode")).and_then(|id| phone_file(backend, id).ok_or_else(|| anyhow!("That episode isn’t ready for the phone")));
+            let file = id.parse().map_err(|_| anyhow!("bad episode")).and_then(|id| phone_file(backend, id).ok_or_else(|| anyhow!("The episode is not ready")));
             let _ = match file.and_then(|f| {
                 let mime = if f.extension().is_some_and(|e| e.eq_ignore_ascii_case("mkv")) { "video/x-matroska" } else { "video/mp4" };
                 send_file(&f, range.as_deref(), mime)
@@ -465,6 +520,15 @@ fn answer(backend: &Backend, mut request: tiny_http::Request) {
     });
 }
 
+/// Answers what a phone's page asks of the PC's backend.
+fn called(backend: &Arc<Backend>, body: &Value) -> Result<Value> {
+    let cmd = body["cmd"].as_str().unwrap_or_default();
+    if !PC_COMMANDS.contains(&cmd) {
+        return Err(anyhow!("A phone can’t ask for \"{cmd}\""));
+    }
+    backend.call(cmd, body["args"].clone())
+}
+
 /// A file, or the part of it `range` asks for.
 fn send_file(path: &Path, range: Option<&str>, mime: &str) -> Result<tiny_http::ResponseBox> {
     let mut file = std::fs::File::open(path).with_context(|| format!("{} isn’t there", path.display()))?;
@@ -490,12 +554,12 @@ fn pair(backend: &Backend, body: &Value) -> Result<Value> {
     // Held to the end, so codes tried at once are counted one by one.
     let mut wrong = lock(&backend.phone.wrong);
     if wrong.pausing() {
-        return Err(anyhow!("Too many wrong codes. Wait a while, then try the code Telly shows on the PC again."));
+        return Err(anyhow!("Too many wrong codes. Try again later."));
     }
     let code = backend.db.setting_str(CODE);
     if code.is_empty() || body["code"].as_str().map(str::trim) != Some(code.as_str()) {
         wrong.add();
-        return Err(anyhow!("That isn’t the code Telly shows on the PC (Settings → Your phone)."));
+        return Err(anyhow!("Wrong code. The code is shown on the PC in Settings > Playback > Phone."));
     }
     let token = format!("{:016x}{:016x}", random(), random());
     let mut phones = backend.db.setting(PHONES).ok().flatten().and_then(|p| p.as_array().cloned()).unwrap_or_default();
@@ -576,7 +640,7 @@ fn make(backend: &Backend, body: &Value) -> Result<Value> {
     let mut making = lock(&backend.phone.making);
     let mut waiting = lock(&backend.phone.waiting);
     for id in ids {
-        let episode = backend.db.episode(id)?.ok_or_else(|| anyhow!("That episode isn’t in Telly on the PC any more"))?;
+        let episode = backend.db.episode(id)?.ok_or_else(|| anyhow!("The episode is no longer in the library of the PC"))?;
         if matches!(making.get(&id).map(|m| m.state), Some("waiting" | "working" | "ready")) || (!making.contains_key(&id) && phone_copy(backend, id).is_file()) {
             continue;
         }
@@ -634,9 +698,9 @@ fn copy_worker(backend: &Backend) {
 /// with the Japanese audio alone, made in seconds, its audio converted to AAC when the phone
 /// doesn't play that, and its picture converted only when it can't play that.
 fn make_copy(backend: &Backend, id: i64, plays: &Plays, progress: &dyn Fn(f64)) -> Result<(PathBuf, PhonePlan)> {
-    let episode = backend.db.episode(id)?.ok_or_else(|| anyhow!("That episode isn’t in Telly any more"))?;
+    let episode = backend.db.episode(id)?.ok_or_else(|| anyhow!("The episode is no longer in the library"))?;
     let tools = backend.tools();
-    let ffprobe = tools.ffprobe.clone().ok_or_else(|| anyhow!("Telly on the PC needs ffprobe for this"))?;
+    let ffprobe = tools.ffprobe.clone().ok_or_else(|| anyhow!("FFprobe is missing on the PC"))?;
     let input = PathBuf::from(if episode.play_path.is_empty() { &episode.path } else { &episode.play_path });
     let probe = media::probe(&ffprobe, &input)?;
     // A ready episode's track is the one it plays; one the PC couldn't get ready has its rip's Japanese track, as converting it would.
@@ -646,7 +710,7 @@ fn make_copy(backend: &Backend, id: i64, plays: &Plays, progress: &dyn Fn(f64)) 
     if plan == PhonePlan::AsIs {
         return Ok((input, plan));
     }
-    let ffmpeg = tools.ffmpeg.clone().ok_or_else(|| anyhow!("Telly on the PC needs ffmpeg for this"))?;
+    let ffmpeg = tools.ffmpeg.clone().ok_or_else(|| anyhow!("FFmpeg is missing on the PC"))?;
     let out = phone_copy(backend, id);
     std::fs::create_dir_all(phone_dir(backend))?;
     let part = out.with_extension("part.mp4");
@@ -691,7 +755,7 @@ fn agent(timeout: u64) -> ureq::Agent {
 
 /// The PC the phone is paired with: its address and token.
 fn pc(backend: &Backend) -> Result<(String, String)> {
-    let pc = backend.db.setting(PC)?.ok_or_else(|| anyhow!("This phone isn’t paired with a PC yet"))?;
+    let pc = backend.db.setting(PC)?.ok_or_else(|| anyhow!("The phone is not connected to a PC yet"))?;
     Ok((pc["address"].as_str().unwrap_or_default().to_string(), pc["token"].as_str().unwrap_or_default().to_string()))
 }
 
@@ -699,11 +763,11 @@ fn pc(backend: &Backend) -> Result<(String, String)> {
 fn forgotten(backend: &Backend) -> anyhow::Error {
     backend.phone.forgotten.store(true, Ordering::SeqCst);
     let pc = backend.db.setting(PC).ok().flatten().unwrap_or(Value::Null);
-    anyhow!("{} no longer knows this phone. Open Get from PC to pair again.", pc["name"].as_str().unwrap_or("Your PC"))
+    anyhow!("{} did not accept this phone. Both must be signed in to the same Tailscale account.", pc["name"].as_str().unwrap_or("The PC"))
 }
 
 fn unreachable(address: &str, e: impl std::fmt::Display) -> anyhow::Error {
-    anyhow!("The PC isn’t reachable at {address} ({e}). Is Telly open on it, with Settings → Your phone on, and is the phone on the same Wi-Fi?")
+    anyhow!("Could not reach the PC at {address}. Telly must be open on it, and Tailscale connected on both. ({e})")
 }
 
 /// Asks the PC: GET, or POST when there's a body.
@@ -713,10 +777,14 @@ fn ask(backend: &Backend, path: &str, body: Option<&Value>) -> Result<Value> {
     let agent = agent(60);
     let bearer = format!("Bearer {token}");
     let mut response = match body {
-        Some(body) => agent.post(&url).header("Authorization", &bearer).send_json(body),
-        None => agent.get(&url).header("Authorization", &bearer).call(),
+        Some(body) => agent.post(&url).header("Authorization", &bearer).header("X-Telly", "1").send_json(body),
+        None => agent.get(&url).header("Authorization", &bearer).header("X-Telly", "1").call(),
     }
-    .map_err(|e| unreachable(&address, e))?;
+    .map_err(|e| {
+        *lock(&backend.phone.away) = Some(std::time::Instant::now());
+        unreachable(&address, e)
+    })?;
+    *lock(&backend.phone.away) = None;
     let status = response.status().as_u16();
     let value: Value = response.body_mut().with_config().limit(256 * 1024 * 1024).read_json().unwrap_or(Value::Null);
     if status == 401 {
@@ -744,7 +812,7 @@ pub fn find() -> Result<Value> {
             let Ok(answer) = serde_json::from_slice::<Value>(&buffer[..n]) else { continue };
             let address = format!("{}:{}", from.ip(), answer["port"].as_u64().unwrap_or(PORT as u64));
             if !found.iter().any(|f| f["address"] == address.as_str()) {
-                found.push(json!({ "address": address, "name": answer["name"] }));
+                found.push(json!({ "address": address, "name": answer["name"], "tailscale": answer["tailscale"] }));
             }
         }
     }
@@ -761,6 +829,224 @@ fn phone_name() -> String {
         }
     }
     "Telly on your phone".into()
+}
+
+/// Connects the phone to the PC of its own Tailscale account, with no code:
+/// the one at `address`, or else the one it had, the one it was built for, or
+/// one found on the Wi-Fi.
+pub fn connect(backend: &Backend, address: Option<&str>) -> Result<Value> {
+    let mut tried: Vec<String> = Vec::new();
+    let mut error = anyhow!("No PC was found. Telly must be open on it, and Tailscale connected on both.");
+    let mut attempt = |address: &str| -> Option<Value> {
+        let address = address.trim().trim_start_matches("http://").trim_end_matches('/');
+        let address = if address.contains(':') { address.to_string() } else { format!("{address}:{PORT}") };
+        if tried.contains(&address) {
+            return None;
+        }
+        tried.push(address.clone());
+        match agent(10).get(&format!("http://{address}/hello")).header("X-Telly", "1").call() {
+            Ok(mut response) => {
+                let status = response.status().as_u16();
+                let value: Value = response.body_mut().read_json().unwrap_or(Value::Null);
+                if status == 200 {
+                    return Some(json!({ "address": address, "token": "", "name": value["name"] }));
+                }
+                // A Telly from before Tailscale was enough asks for a code.
+                error = match value["error"].as_str() {
+                    Some(said) if said.contains("Tailscale") => anyhow!("{said}"),
+                    _ => anyhow!("Telly on the PC is an older version. Install the new version on it."),
+                };
+            }
+            Err(e) => error = unreachable(&address, e),
+        }
+        None
+    };
+    let found = match address.filter(|a| !a.trim().is_empty()) {
+        Some(address) => attempt(address),
+        None => {
+            let had = backend.db.setting(PC)?.and_then(|pc| pc["address"].as_str().map(str::to_string));
+            let known: Vec<String> = had.into_iter().chain(BUILT_FOR.map(str::to_string)).collect();
+            known.iter().find_map(|a| attempt(a)).or_else(|| {
+                let near = find().ok()?;
+                let near: Vec<&str> = near.as_array()?.iter().filter_map(|pc| pc["tailscale"].as_str()).collect();
+                near.into_iter().find_map(&mut attempt)
+            })
+        }
+    };
+    let pc = found.ok_or(error)?;
+    backend.db.set_setting(PC, &pc)?;
+    backend.phone.forgotten.store(false, Ordering::SeqCst);
+    *lock(&backend.phone.away) = None;
+    follow_now(backend);
+    Ok(state(backend))
+}
+
+/// Asks the PC's backend for what a page on the phone shows, or to download.
+/// Out of the PC's reach, the pages show its last answer, with what was
+/// watched on the phone since.
+pub fn pc_call(backend: &Arc<Backend>, cmd: &str, args: &Value) -> Result<Value> {
+    let kept = KEPT.contains(&cmd);
+    if kept && lock(&backend.phone.away).is_some_and(|at| at.elapsed() < AWAY) {
+        if let Some(answer) = last_answer(backend, cmd, args) {
+            return with_phone(backend, cmd, answer, true);
+        }
+    }
+    if cmd == "library" || cmd == "show" {
+        // What was just watched here is in the PC's answer.
+        let _ = send_progress(backend);
+    }
+    let answer = match ask(backend, "call", Some(&json!({ "cmd": cmd, "args": args }))) {
+        Ok(answer) => answer,
+        Err(e) => {
+            if lock(&backend.phone.away).is_none() {
+                return Err(e);
+            }
+            // Marked on the phone, it goes to the PC with the next sync.
+            if cmd == "markWatched" && args["watched"] == true && args["id"].as_i64().is_some_and(|id| backend.db.episode(id).ok().flatten().is_some()) {
+                return backend.call(cmd, args.clone());
+            }
+            return match last_answer(backend, cmd, args).filter(|_| kept) {
+                Some(answer) => with_phone(backend, cmd, answer, true),
+                None => Err(e),
+            };
+        }
+    };
+    if kept {
+        let file = answer_file(backend, cmd, args);
+        let _ = file.parent().map(std::fs::create_dir_all);
+        let _ = std::fs::write(file, answer.to_string());
+    }
+    match cmd {
+        // What's downloaded from the phone comes to the phone.
+        "download" => {
+            let show = args["show"].as_i64().map(|id| format!("show:{id}")).or_else(|| args["anilistId"].as_i64().map(|id| format!("anilist:{id}")));
+            if let Some(show) = show {
+                let mut wanted = strings(backend, WANTED);
+                if !wanted.contains(&show) {
+                    wanted.push(show);
+                    backend.db.set_setting(WANTED, &json!(wanted))?;
+                }
+            }
+            follow_now(backend);
+        }
+        "markWatched" => {
+            if let (Some(id), Some(watched)) = (args["id"].as_i64(), args["watched"].as_bool()) {
+                if backend.db.episode(id)?.is_some() {
+                    backend.db.set_watched(id, watched)?;
+                }
+            }
+        }
+        _ => {}
+    }
+    with_phone(backend, cmd, answer, false)
+}
+
+/// Where the PC's last answer to a page's question is kept.
+fn answer_file(backend: &Backend, cmd: &str, args: &Value) -> PathBuf {
+    let of = args["id"].as_i64().or(args["show"].as_i64()).unwrap_or(0);
+    backend.dirs.local.join("pc").join(format!("{cmd}-{of}.json"))
+}
+
+fn last_answer(backend: &Backend, cmd: &str, args: &Value) -> Option<Value> {
+    serde_json::from_slice(&std::fs::read(answer_file(backend, cmd, args)).ok()?).ok()
+}
+
+/// The PC's answer for the Library or a show's page, with what the phone has
+/// of each show; `away`, with where you are on the phone too.
+fn with_phone(backend: &Backend, cmd: &str, mut answer: Value, away: bool) -> Result<Value> {
+    let getting = lock(&backend.phone.getting).clone();
+    if cmd == "library" {
+        let mut here: HashMap<i64, Vec<Episode>> = HashMap::new();
+        for e in backend.db.all_episodes()? {
+            here.entry(e.show_id).or_default().push(e);
+        }
+        for card in answer["shows"].as_array_mut().into_iter().flatten() {
+            card_with_phone(backend, card, here.get(&card["id"].as_i64().unwrap_or(0)).map_or(&[], Vec::as_slice), &getting, away)?;
+        }
+    } else if cmd == "show" {
+        let id = answer["card"]["id"].as_i64().unwrap_or(0);
+        let here = backend.db.episodes(id)?;
+        for row in answer["episodes"].as_array_mut().into_iter().flatten() {
+            let id = row["id"].as_i64().unwrap_or(0);
+            let mine = here.iter().find(|e| e.id == id);
+            let g = getting.iter().find(|g| g.id == id);
+            row["phone"] = if mine.is_some_and(|e| e.media_state == "ready") {
+                json!({ "state": "ready", "progress": 1.0, "error": "" })
+            } else {
+                g.map_or(json!({ "state": "none", "progress": 0.0, "error": "" }), |g| json!({ "state": g.state, "progress": g.progress, "error": g.error }))
+            };
+            if let Some(e) = mine.filter(|_| away) {
+                row["position"] = json!(e.position);
+                row["watchedAt"] = json!(e.watched_at);
+                row["watched"] = json!(e.watched_at.is_some());
+            }
+        }
+        card_with_phone(backend, &mut answer["card"], &here, &getting, away)?;
+        if away {
+            let next = answer["card"]["next"]["episodeId"].clone();
+            for row in answer["episodes"].as_array_mut().into_iter().flatten() {
+                row["isNext"] = json!(row["id"] == next);
+            }
+        }
+    }
+    Ok(answer)
+}
+
+/// `card` with how many of its episodes (`here`) are on the phone or coming.
+fn card_with_phone(backend: &Backend, card: &mut Value, here: &[Episode], getting: &[Getting], away: bool) -> Result<()> {
+    let id = card["id"].as_i64().unwrap_or(0);
+    if away && !here.is_empty() {
+        if let Some(show) = backend.db.show(id)? {
+            let mine = json!(backend.card(show, here, &HashMap::new(), &HashMap::new())?);
+            for key in ["watched", "next", "status", "lastWatchedAt"] {
+                card[key] = mine[key].clone();
+            }
+        }
+    }
+    let ready = |id: i64| here.iter().any(|e| e.id == id && e.media_state == "ready");
+    if card["next"].is_object() {
+        card["next"]["onPhone"] = json!(ready(card["next"]["episodeId"].as_i64().unwrap_or(0)));
+    }
+    let coming = getting.iter().filter(|g| g.show == id && g.state != "failed").count();
+    card["phone"] = json!({ "ready": here.iter().filter(|e| e.media_state == "ready").count(), "getting": coming });
+    Ok(())
+}
+
+/// Gets a show's cover from the PC, for a page on the phone.
+pub fn get_cover(backend: &Backend, id: i64) {
+    let known = backend.db.setting(PC).ok().flatten().is_some_and(|pc| !pc.is_null());
+    if known && lock(&backend.phone.away).is_none() {
+        // Asked for by two pages at once, each has its own file until it's whole.
+        let part = backend.dirs.covers().join(format!("{id}.{:x}", random()));
+        if get_file(backend, &format!("cover/{id}"), &part, &|_| {}).is_ok() {
+            let _ = std::fs::rename(&part, backend.dirs.covers().join(format!("{id}.jpg")));
+        }
+    }
+}
+
+fn strings(backend: &Backend, key: &str) -> Vec<String> {
+    backend.db.setting(key).ok().flatten().and_then(|v| serde_json::from_value(v).ok()).unwrap_or_default()
+}
+
+fn ids_in(backend: &Backend, key: &str) -> Vec<i64> {
+    backend.db.setting(key).ok().flatten().and_then(|v| serde_json::from_value(v).ok()).unwrap_or_default()
+}
+
+/// Adds `ids` to the list kept under `key`, or takes them out.
+fn keep_ids(backend: &Backend, key: &str, ids: &[i64], kept: bool) -> Result<()> {
+    let mut list = ids_in(backend, key);
+    list.retain(|id| !ids.contains(id));
+    if kept {
+        list.extend(ids);
+    }
+    backend.db.set_setting(key, &json!(list))
+}
+
+/// Keeps what this phone's WebView plays, for the PC to go by.
+pub fn set_plays(backend: &Backend, plays: Plays) -> Result<Value> {
+    backend.db.set_setting(PLAYS, &json!(plays))?;
+    *lock(&backend.phone.plays) = plays;
+    Ok(Value::Null)
 }
 
 /// Pairs the phone with the PC at `address` (a port after it or not) by the code it shows.
@@ -828,13 +1114,25 @@ fn free_space(dir: &Path) -> u64 {
 
 /// The phone's side: the PC it's paired with, the room left, and what's being got.
 pub fn state(backend: &Backend) -> Value {
+    let getting = lock(&backend.phone.getting).clone();
+    let getting: Vec<Value> = getting
+        .iter()
+        .map(|g| {
+            let mut out = json!(g);
+            out["title"] = json!(backend.db.show(g.show).ok().flatten().map(|s| s.title).unwrap_or_default());
+            out["number"] = json!(backend.db.episode(g.id).ok().flatten().map(|e| e.number));
+            out
+        })
+        .collect();
     let pc = backend.db.setting(PC).ok().flatten().filter(|p| !p.is_null());
     json!({
         "pc": pc.map(|p| json!({ "address": p["address"], "name": p["name"] })),
         "forgotten": backend.phone.forgotten.load(Ordering::SeqCst),
         "free": free_space(&copies(backend)),
-        "getting": *lock(&backend.phone.getting),
+        "getting": getting,
+        "downloading": *lock(&backend.phone.downloading),
         "sentAt": backend.db.setting_i64(SENT, 0),
+        "reachable": lock(&backend.phone.away).is_none(),
     })
 }
 
@@ -984,6 +1282,7 @@ fn get_file(backend: &Backend, path: &str, to: &Path, progress: &dyn Fn(u64)) ->
     let mut response = agent(6 * 3600)
         .get(&format!("http://{address}/{path}"))
         .header("Authorization", &format!("Bearer {token}"))
+        .header("X-Telly", "1")
         .header("Range", &format!("bytes={have}-"))
         .call()
         .map_err(|e| unreachable(&address, e))?;
@@ -993,7 +1292,7 @@ fn get_file(backend: &Backend, path: &str, to: &Path, progress: &dyn Fn(u64)) ->
     }
     if status != 200 && status != 206 {
         let value: Value = response.body_mut().read_json().unwrap_or(Value::Null);
-        return Err(anyhow!("{}", value["error"].as_str().unwrap_or("The PC didn’t send it")));
+        return Err(anyhow!("{}", value["error"].as_str().unwrap_or("The PC did not send the file")));
     }
     let mut file = std::fs::OpenOptions::new().create(true).write(true).truncate(false).open(&part)?;
     let mut done = if status == 206 { file.seek(SeekFrom::Start(have))? } else { file.set_len(0).map(|()| 0)? };
@@ -1018,10 +1317,18 @@ fn get_file(backend: &Backend, path: &str, to: &Path, progress: &dyn Fn(u64)) ->
 /// phone copies it over, one at a time.
 pub fn get(backend: &Arc<Backend>, ids: &[i64], plays: Option<Plays>) -> Result<Value> {
     if let Some(plays) = plays {
-        *lock(&backend.phone.plays) = plays;
+        set_plays(backend, plays)?;
     }
-    let plays = lock(&backend.phone.plays).clone();
+    // Asked for, a copy you removed is wanted again.
+    keep_ids(backend, REMOVED, ids, false)?;
+    keep_ids(backend, ASKED, ids, true)?;
     let library = ask(backend, "library", None)?;
+    get_from(backend, &library, ids)
+}
+
+/// Starts getting episodes that are in the PC's `library`.
+fn get_from(backend: &Backend, library: &Value, ids: &[i64]) -> Result<Value> {
+    let plays = lock(&backend.phone.plays).clone();
     let mut shows = Vec::new();
     let mut sizes = HashMap::new();
     for entry in library["shows"].as_array().into_iter().flatten() {
@@ -1033,7 +1340,7 @@ pub fn get(backend: &Arc<Backend>, ids: &[i64], plays: Option<Plays>) -> Result<
             }
         }
     }
-    take_library(backend, &library, &shows)?;
+    take_library(backend, library, &shows)?;
     ask(backend, "make", Some(&json!({ "ids": ids, "plays": plays })))?;
     let mut getting = lock(&backend.phone.getting);
     for &id in ids {
@@ -1051,6 +1358,8 @@ pub fn get(backend: &Arc<Backend>, ids: &[i64], plays: Option<Plays>) -> Result<
 
 /// Lets go of the phone's copies of these episodes (they stay on the PC).
 pub fn remove(backend: &Backend, ids: &[i64]) -> Result<Value> {
+    keep_ids(backend, ASKED, ids, false)?;
+    keep_ids(backend, REMOVED, ids, true)?;
     for &id in ids {
         if let Some(e) = backend.db.episode(id)? {
             if !e.play_path.is_empty() {
@@ -1073,7 +1382,7 @@ fn make_room(backend: &Backend, size: u64) -> Result<()> {
     while free_space(&dir) < size + SPARE {
         let Some(e) = watched.next() else {
             let short = size + SPARE - free_space(&dir);
-            return Err(anyhow!("There isn’t room on the phone: it needs {} MB more", short / 1_000_000 + 1));
+            return Err(anyhow!("Not enough space on the phone: {} MB more needed", short / 1_000_000 + 1));
         };
         let _ = std::fs::remove_file(&e.play_path);
         backend.db.set_phone_copy(e.id, None)?;
@@ -1102,15 +1411,24 @@ pub fn start_getting(backend: Arc<Backend>) {
                 }
             };
             match get_one(&backend, &next, &|state, progress| set(state, progress, String::new())) {
-                Ok(true) => lock(&backend.phone.getting).retain(|g| g.id != next.id),
+                Ok(true) => {
+                    lock(&backend.phone.getting).retain(|g| g.id != next.id);
+                    let _ = keep_ids(&backend, ASKED, &[next.id], false);
+                }
                 // Not made yet: the others are seen to first, and the PC asked again after them.
                 Ok(false) => {
                     if behind_the_rest(&mut lock(&backend.phone.getting), next.id) {
                         std::thread::sleep(Duration::from_secs(2));
                     }
                 }
+                // Out of the PC's reach, it waits: the copy carries on where it stopped.
+                Err(_) if ask(&backend, "hello", None).is_err() => {
+                    set("waiting", next.progress, String::new());
+                    std::thread::sleep(Duration::from_secs(15));
+                }
                 Err(e) => {
                     set("failed", 0.0, format!("{e:#}"));
+                    let _ = keep_ids(&backend, ASKED, &[next.id], false);
                 }
             }
         })
@@ -1140,10 +1458,10 @@ fn get_one(backend: &Backend, g: &Getting, set: &dyn Fn(&'static str, f64)) -> R
             .flat_map(|s| s["episodes"].as_array().into_iter().flatten())
             .find(|e| e["episode"]["id"] == g.id)
             .cloned()
-            .ok_or_else(|| anyhow!("That episode isn’t in Telly on the PC any more"))?;
+            .ok_or_else(|| anyhow!("The episode is no longer in the library of the PC"))?;
         match e["phone"]["state"].as_str() {
             Some("ready") => (e["phone"]["size"].as_u64().unwrap_or(0), e["phone"]["ext"].as_str().filter(|x| !x.is_empty()).unwrap_or("mkv").to_string()),
-            Some("failed") => return Err(anyhow!("The PC couldn’t make the phone’s copy: {}", e["phone"]["error"].as_str().unwrap_or(""))),
+            Some("failed") => return Err(anyhow!("The PC could not prepare the episode: {}", e["phone"]["error"].as_str().unwrap_or(""))),
             Some("working") => {
                 set("making", e["phone"]["progress"].as_f64().unwrap_or(0.0));
                 return Ok(false);
@@ -1206,10 +1524,10 @@ pub fn phone_library(backend: &Backend) -> Result<Value> {
 /// arguments for its picture and audio (run by FFmpegKit, in TellyPlugin.kt),
 /// where they go, and the note type, deck, tags and fields the PC's cards use.
 pub fn card_plan(backend: &Backend, episode_id: i64, start: f64, end: f64, text: &str) -> Result<Value> {
-    let episode = backend.db.episode(episode_id)?.ok_or_else(|| anyhow!("That episode isn’t on the phone any more"))?;
-    let show = backend.db.show(episode.show_id)?.ok_or_else(|| anyhow!("That show isn’t on the phone any more"))?;
+    let episode = backend.db.episode(episode_id)?.ok_or_else(|| anyhow!("The episode is no longer on the phone"))?;
+    let show = backend.db.show(episode.show_id)?.ok_or_else(|| anyhow!("The show is no longer on the phone"))?;
     if episode.play_path.is_empty() {
-        return Err(anyhow!("This episode isn’t on the phone"));
+        return Err(anyhow!("The episode is not on the phone"));
     }
     let lines = crate::cards::played_lines(backend, episode_id);
     // The line's times in the file, as the player has them: with your nudge (Z and X), where it's heard.
@@ -1249,8 +1567,8 @@ pub fn card_plan(backend: &Backend, episode_id: i64, start: f64, end: f64, text:
 /// Notes in the log a card AnkiDroid took from an episode on the phone, as
 /// cards.rs notes the PC's: its note's number in Anki, its show, episode and time.
 pub fn card_added(backend: &Backend, episode_id: i64, note_id: i64) -> Result<Value> {
-    let episode = backend.db.episode(episode_id)?.ok_or_else(|| anyhow!("That episode isn’t on the phone any more"))?;
-    let show = backend.db.show(episode.show_id)?.ok_or_else(|| anyhow!("That show isn’t on the phone any more"))?;
+    let episode = backend.db.episode(episode_id)?.ok_or_else(|| anyhow!("The episode is no longer on the phone"))?;
+    let show = backend.db.show(episode.show_id)?.ok_or_else(|| anyhow!("The show is no longer on the phone"))?;
     backend.log.card(note_id, &show.title, show.anilist_id, episode.number, crate::util::now_ms())?;
     backend.cards.phone_added();
     Ok(Value::Null)
@@ -1259,19 +1577,134 @@ pub fn card_added(backend: &Backend, episode_id: i64, note_id: i64) -> Result<Va
 /// Gives the PC what changed on the phone since last time, and takes in
 /// what changed on the PC for the shows the phone has.
 pub fn sync(backend: &Backend) -> Result<Value> {
+    synced_library(backend).map(|_| state(backend))
+}
+
+/// Gives the PC what changed on the phone since last time, if anything did.
+fn send_progress(backend: &Backend) -> Result<()> {
     let now = crate::util::now_ms();
-    let since = backend.db.setting_i64(SENT, 0);
-    let progress = backend.db.progress_since(since)?;
+    let progress = backend.db.progress_since(backend.db.setting_i64(SENT, 0))?;
+    if ["episodes", "answers"].iter().all(|k| progress[k].as_array().is_none_or(Vec::is_empty)) {
+        return Ok(());
+    }
     ask(backend, "progress", Some(&progress))?;
-    backend.db.set_setting(SENT, &json!(now))?;
+    backend.db.set_setting(SENT, &json!(now))
+}
+
+/// Syncs, and gives back the PC's library as it is now.
+fn synced_library(backend: &Backend) -> Result<Value> {
+    send_progress(backend)?;
     let library = ask(backend, "library", None)?;
     take_library(backend, &library, &[])?;
-    Ok(state(backend))
+    Ok(library)
+}
+
+/// The episodes the phone gets without being asked again: those asked for that
+/// didn't come yet, and of each show in the PC's `library` you're part-way
+/// through or downloaded from the phone (`wanted`), those of its next `AHEAD`
+/// not watched. `skip` says which the phone has, is getting or let go of.
+fn next_to_get(library: &Value, wanted: &[String], asked: &[i64], auto: bool, skip: &dyn Fn(i64) -> bool) -> Vec<i64> {
+    let mut out = Vec::new();
+    for entry in library["shows"].as_array().into_iter().flatten() {
+        let show = &entry["show"];
+        let episodes: Vec<&Value> = entry["episodes"].as_array().into_iter().flatten().map(|e| &e["episode"]).collect();
+        let id = |e: &Value| e["id"].as_i64().unwrap_or(0);
+        out.extend(episodes.iter().map(|e| id(e)).filter(|id| asked.contains(id)));
+        let is_wanted = wanted.iter().any(|w| *w == format!("show:{}", show["id"]) || *w == format!("anilist:{}", show["anilistId"]));
+        let started = episodes.iter().any(|e| !e["watchedAt"].is_null() || e["position"].as_f64().unwrap_or(0.0) > 30.0);
+        if auto && (is_wanted || started) {
+            out.extend(episodes.iter().filter(|e| e["watchedAt"].is_null()).take(AHEAD).map(|e| id(e)));
+        }
+    }
+    let mut seen = std::collections::HashSet::new();
+    out.retain(|id| !skip(*id) && seen.insert(*id));
+    out
+}
+
+/// Looks at the PC again at once.
+fn follow_now(backend: &Backend) {
+    *lock(&backend.phone.follow_wake.0) = true;
+    backend.phone.follow_wake.1.notify_all();
+}
+
+/// Syncs with the PC and gets the next episodes, every minute while Telly is
+/// open, and every 15 seconds while the PC downloads something the phone waits for.
+pub fn start_following(backend: Arc<Backend>) {
+    if let Some(plays) = backend.db.setting(PLAYS).ok().flatten().and_then(|v| serde_json::from_value(v).ok()) {
+        *lock(&backend.phone.plays) = plays;
+    }
+    std::thread::Builder::new()
+        .name("telly-follow".into())
+        .spawn(move || loop {
+            if backend.db.setting(PC).ok().flatten().is_some_and(|pc| !pc.is_null()) {
+                if let Err(e) = follow(&backend) {
+                    eprintln!("follow: {e:#}");
+                }
+                crate::lookups::start(backend.clone());
+            }
+            let every = Duration::from_secs(if lock(&backend.phone.downloading).is_some() { 15 } else { 60 });
+            let (asked, wake) = &backend.phone.follow_wake;
+            let mut asked = wake.wait_timeout_while(lock(asked), every, |asked| !*asked).unwrap_or_else(|e| e.into_inner()).0;
+            *asked = false;
+        })
+        .ok();
+}
+
+fn follow(backend: &Backend) -> Result<()> {
+    let library = synced_library(backend)?;
+    let (removed, wanted) = (ids_in(backend, REMOVED), strings(backend, WANTED));
+    // One that failed waits for you to try again.
+    let getting: Vec<i64> = lock(&backend.phone.getting).iter().map(|g| g.id).collect();
+    let skip = |id: i64| removed.contains(&id) || getting.contains(&id) || backend.db.episode(id).ok().flatten().is_some_and(|e| e.media_state == "ready");
+    let ids = next_to_get(&library, &wanted, &ids_in(backend, ASKED), backend.db.setting_bool(AUTO_GET, true), &skip);
+    if !ids.is_empty() {
+        get_from(backend, &library, &ids)?;
+    }
+    let progress = if wanted.is_empty() {
+        None
+    } else {
+        let view = ask(backend, "call", Some(&json!({ "cmd": "downloads", "args": {} })))?;
+        let (mut done, mut all) = (0.0, 0.0);
+        for t in view["torrents"].as_array().into_iter().flatten().filter(|t| t["state"] == "downloading" || t["state"] == "checking") {
+            let size = t["size"].as_f64().unwrap_or(0.0);
+            (done, all) = (done + size * t["progress"].as_f64().unwrap_or(0.0), all + size);
+        }
+        (all > 0.0).then(|| done / all)
+    };
+    *lock(&backend.phone.downloading) = progress;
+    Ok(())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn what_you_watch_or_downloaded_from_the_phone_comes_by_itself() {
+        let ep = |id: i64, watched: bool| json!({ "episode": { "id": id, "watchedAt": watched.then_some(1), "position": 0.0 } });
+        let library = json!({ "shows": [
+            { "show": { "id": 1, "anilistId": 10 }, "episodes": [ep(1, true), ep(2, false), ep(3, false), ep(4, false), ep(5, false)] },
+            { "show": { "id": 2, "anilistId": 20 }, "episodes": [ep(6, false), ep(7, false)] },
+            { "show": { "id": 3, "anilistId": null }, "episodes": [ep(8, false)] },
+        ] });
+        let none = |_: i64| false;
+        assert_eq!(next_to_get(&library, &[], &[], true, &none), [2, 3, 4], "started");
+        assert_eq!(next_to_get(&library, &["anilist:20".into()], &[], true, &none), [2, 3, 4, 6, 7], "downloaded from the phone");
+        assert_eq!(next_to_get(&library, &["show:3".into()], &[], true, &|id| id == 3), [2, 4, 8], "not one the phone has or let go of");
+        assert_eq!(next_to_get(&library, &["anilist:20".into()], &[7], false, &none), [7], "turned off, only what was asked for");
+    }
+
+    #[test]
+    fn a_phone_asks_the_pc_only_for_what_its_pages_need() {
+        let (pc, dir) = library("called");
+        let pc = Arc::new(pc);
+        assert!(called(&pc, &json!({ "cmd": "library", "args": {} })).is_ok());
+        for cmd in ["settings", "setSetting", "removeShow", "moveData", ""] {
+            assert!(called(&pc, &json!({ "cmd": cmd, "args": {} })).unwrap_err().to_string().contains("can’t ask"), "{cmd}");
+        }
+        drop(pc);
+        let _ = std::fs::remove_dir_all(dir);
+    }
     use crate::backend::Dirs;
     use crate::db::{NewEpisode, NewShow};
 
@@ -1421,12 +1854,12 @@ mod tests {
         let try_code = |code: &str| pair(&pc, &json!({ "code": code, "name": "Phone" })).map_err(|e| e.to_string());
         // A few slips, then the right code: paired, and the slips are forgotten.
         for _ in 1..TRIES {
-            assert!(try_code("000000").unwrap_err().contains("isn’t the code"));
+            assert!(try_code("000000").unwrap_err().contains("Wrong code"));
         }
         assert!(try_code("123456").is_ok());
         // Guess after guess: even the right code isn't looked at until the pause ends.
         for _ in 0..TRIES {
-            assert!(try_code("000000").unwrap_err().contains("isn’t the code"));
+            assert!(try_code("000000").unwrap_err().contains("Wrong code"));
         }
         assert!(try_code("123456").unwrap_err().contains("Too many"));
         lock(&pc.phone.wrong).until = Some(std::time::Instant::now());
@@ -1447,6 +1880,7 @@ mod tests {
     #[test]
     fn a_stranger_on_the_network_cant_stop_telly() {
         let (pc, dir) = library("stranger");
+        let pc = Arc::new(pc);
         let server = tiny_http::Server::http("127.0.0.1:0").unwrap();
         let address = server.server_addr().to_ip().unwrap();
         // JSON nested past serde_json's own limit (RUSTSEC-2026-0650), which ended the whole program.
@@ -1551,7 +1985,7 @@ mod tests {
 
         let id = phone.db.setting_str(ME);
         forget_phone(&pc, &id).unwrap();
-        assert!(ask(&phone, "hello", None).unwrap_err().to_string().contains("no longer knows this phone"));
+        assert!(ask(&phone, "hello", None).unwrap_err().to_string().contains("did not accept this phone"));
         // It still has the PC's address, to pair again there.
         assert_eq!((&state(&phone)["forgotten"], &state(&phone)["pc"]["address"]), (&json!(true), &json!(address)));
         pair_with(&phone, &address, &pc.db.setting_str(CODE)).unwrap();

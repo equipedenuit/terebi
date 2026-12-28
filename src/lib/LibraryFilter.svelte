@@ -1,12 +1,11 @@
 <script lang="ts">
   import Icon from "./Icon.svelte";
-  import { applied, KNOWN, SORTS, STATUSES, type Kind, type LibraryChoice, type Listing, type Sort, type Status } from "./listing";
+  import { applied, KNOWN, SORTS, type Kind, type LibraryChoice, type Listing, type Sort } from "./listing";
 
-  /** `libraries` are those that can be left out, `statuses` how many anime are at each, and `shown` of `total` anime are listed. */
+  /** `libraries` are those that can be left out, and `shown` of `total` anime are listed. */
   let {
     listing,
     libraries,
-    statuses,
     shown,
     total,
     onchoose,
@@ -14,7 +13,6 @@
   }: {
     listing: Listing;
     libraries: LibraryChoice[];
-    statuses: Record<Status, number>;
     shown: number;
     total: number;
     onchoose: (key: string, value: unknown) => void;
@@ -28,12 +26,11 @@
   let button = $state<HTMLButtonElement>();
   let panel = $state<HTMLElement>();
 
-  // Open, a click outside it or Esc closes it, and it's scrolled to when it reaches below the window.
+  // Open, a click outside it or Esc closes it.
   // A click, not the press before it: closing can move the page, and what was pressed has to get its click first.
   $effect(() => {
     if (!open) return;
-    panel?.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-    const outside = (e: MouseEvent) => {
+        const outside = (e: MouseEvent) => {
       if (wrap && !wrap.contains(e.target as Node)) open = false;
     };
     const key = (e: KeyboardEvent) => {
@@ -62,14 +59,9 @@
 </script>
 
 <div class="filter" bind:this={wrap}>
-  <button type="button" class="btn quiet" bind:this={button} aria-haspopup="dialog" aria-expanded={open} title="Filter and sort the Library" onclick={() => (open = !open)}>
-    <Icon name="filter" />
-    <span>Filter</span>
-    {#if count}<span class="n">{count}<span class="sr"> applied</span></span>{/if}
-    <span class="down"><Icon name="down" /></span>
-  </button>
+  <button type="button" class="round" class:set={count > 0} bind:this={button} aria-haspopup="dialog" aria-expanded={open} aria-label={count ? `Sort and Filter, ${count} applied` : "Sort and Filter"} title="Sort and Filter" onclick={() => (open = !open)}><Icon name="filter" /></button>
   {#if open}
-    <div class="panel" role="dialog" aria-label="Filter and sort the Library" bind:this={panel}>
+    <div class="panel" role="dialog" aria-label="Sort and Filter" bind:this={panel}>
       <div class="cols">
         <div class="group sort" role="radiogroup" aria-label="Sort by">
           <span class="label">Sort by</span>
@@ -103,16 +95,6 @@
               {/each}
             </div>
           {/if}
-          <div class="group" role="group" aria-label="Status">
-            <span class="label">Status</span>
-            {#each STATUSES as [status, label] (status)}
-              <label class="opt">
-                <input type="checkbox" checked={!listing.withoutStatus.includes(status)} onchange={(e) => onchoose("library.withoutStatus", without(listing.withoutStatus, status, !e.currentTarget.checked))} />
-                <span>{label}</span>
-                <small>{statuses[status]}</small>
-              </label>
-            {/each}
-          </div>
           <div class="group">
             <span class="label">Words known</span>
             <div class="seg" role="group" aria-label="Words known">
@@ -121,13 +103,13 @@
               {/each}
             </div>
           </div>
-          <label class="opt"><input type="checkbox" checked={listing.ready} onchange={(e) => onchoose("library.ready", e.currentTarget.checked)} /><span>Only what’s ready to play</span></label>
+          <label class="opt"><input type="checkbox" checked={listing.ready} onchange={(e) => onchoose("library.ready", e.currentTarget.checked)} /><span>Ready to play only</span></label>
         </div>
       </div>
       <div class="foot">
-        <span>Showing {shown} of {total} {total === 1 ? "show" : "shows"}</span>
+        <span>{shown} of {total} {total === 1 ? "show" : "shows"}</span>
         <span class="grow"></span>
-        {#if count}<button type="button" class="link-btn" onclick={onclear}>Clear filters</button>{/if}
+        {#if count}<button type="button" class="link-btn" onclick={onclear}>Clear Filters</button>{/if}
       </div>
     </div>
   {/if}
@@ -135,27 +117,23 @@
 
 <style>
   .filter { position: relative; }
-  .filter > .btn { padding: 0 11px 0 13px; }
-  .filter > .btn[aria-expanded="true"] { background: var(--sunk); }
-  .n { display: inline-grid; place-items: center; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 10px; background: var(--btn); color: var(--btn-ink); font: 700 11.5px/1 var(--font-ui); }
-  .down { display: grid; color: var(--ink-2); }
-  .down :global(svg) { width: 14px; height: 14px; }
-  .panel { position: absolute; z-index: 20; top: calc(100% + 6px); right: 0; width: 572px; max-width: calc(100vw - 64px); scroll-margin: 16px; background: var(--surface); border: 1px solid var(--rule-2); border-radius: 8px; box-shadow: var(--shadow-lg); font: 400 13.5px/1.3 var(--font-ui); color: var(--ink); }
+  .set { background: var(--tint-bg); color: var(--tint-ink); }
+  .panel { position: absolute; z-index: 20; top: calc(100% + 8px); right: 0; width: 572px; max-width: calc(100vw - 32px); background: var(--surface); border-radius: var(--card); box-shadow: var(--shadow-lg); font: 400 14.5px/1.3 var(--font-ui); color: var(--ink); }
   .cols { display: grid; grid-template-columns: 240px minmax(0, 1fr); }
   .sort { padding: 16px; border-right: 1px solid var(--rule); }
   .filters { display: grid; gap: 16px; align-content: start; padding: 16px; }
   .group { display: grid; justify-items: start; align-content: start; }
-  .label { margin-bottom: 6px; font: 600 12.5px/1.2 var(--font-ui); color: var(--ink-2); }
-  .opt { justify-self: stretch; display: flex; align-items: center; gap: 10px; min-height: 30px; margin: 0 -8px; padding: 0 8px; border-radius: 5px; cursor: pointer; }
+  .label { margin-bottom: 6px; font: 600 13px/1.2 var(--font-ui); color: var(--ink-3); }
+  .opt { justify-self: stretch; display: flex; align-items: center; gap: 10px; min-height: 36px; margin: 0 -8px; padding: 0 8px; border-radius: 8px; cursor: pointer; }
   .opt:hover { background: var(--sunk); }
-  .opt input { width: 16px; height: 16px; margin: 0; flex: none; accent-color: var(--ink); }
+  .opt input { width: 18px; height: 18px; margin: 0; flex: none; accent-color: var(--accent); }
   .opt small { margin-left: auto; font-size: 12px; color: var(--ink-3); }
   .order { justify-self: stretch; display: flex; margin-top: 12px; }
   .order button { flex: 1; white-space: nowrap; }
   .foot { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 16px; border-top: 1px solid var(--rule); font-size: 13px; color: var(--ink-2); }
-  .foot .link-btn { color: var(--ink); }
-  /* In a narrow window the order goes above the filters. */
+  /* On a phone it comes up from the bottom, the order above the filters. */
   @media (max-width: 660px) {
+    .panel { position: fixed; z-index: 60; top: auto; left: 0; right: 0; bottom: var(--bar); width: auto; max-width: none; max-height: 76vh; overflow-y: auto; border-radius: 18px 18px 0 0; }
     .cols { grid-template-columns: minmax(0, 1fr); }
     .sort { border-right: 0; border-bottom: 1px solid var(--rule); }
   }

@@ -12,7 +12,7 @@
   let downloads = $state(library?.downloads ?? "");
 
   async function addFolder() {
-    const folder = await pickFolder("Choose a folder for the library");
+    const folder = await pickFolder("Add Folder");
     if (!folder || folders.includes(folder)) return;
     folders.push(folder);
     downloads ||= folder;
@@ -37,7 +37,7 @@
 
 <div class="modal-bg" role="presentation" onclick={(e) => e.target === e.currentTarget && onclose()}>
   <form class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="library-title" onsubmit={save}>
-    <h2 id="library-title">{library ? "Edit library" : "Add library"}</h2>
+    <h2 id="library-title">{library ? "Edit Library" : "Add Library"}</h2>
     <label class="field">
       <span>Name</span>
       <input class="input" bind:value={name} placeholder="Series" />
@@ -56,13 +56,13 @@
           {#each folders as folder (folder)}
             <li>
               <span class="mono">{folder}</span>
-              {#if folders.length > 1}<label class="choice"><input type="radio" name="downloads" value={folder} bind:group={downloads} /><span>Downloads go here</span></label>{/if}
+              {#if folders.length > 1}<label class="choice"><input type="radio" name="downloads" value={folder} bind:group={downloads} /><span>Download folder</span></label>{/if}
               <button type="button" class="btn quiet small" onclick={() => removeFolder(folder)}>Remove</button>
             </li>
           {/each}
         </ul>
       {/if}
-      <span><button type="button" class="btn quiet" onclick={addFolder}><Icon name="folder" /><span>Add folder…</span></button></span>
+      <span><button type="button" class="btn quiet" onclick={addFolder}><Icon name="folder" /><span>Add Folder…</span></button></span>
     </fieldset>
     <div class="sheet-foot">
       <button type="button" class="btn quiet" onclick={onclose}>Cancel</button>
@@ -73,12 +73,13 @@
 
 <style>
   .narrow { width: min(600px, 100%); }
-  h2 { font: 600 18px/1.2 var(--font-display); }
+  h2 { font: 700 20px/1.2 var(--font-ui); }
   fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
   legend { padding: 0 0 6px; font: 600 12.5px/1.2 var(--font-ui); color: var(--ink-2); }
+  .sheet .input, .sheet .btn.quiet { background: var(--sunk); }
   .choices { display: flex; gap: 22px; }
   .choice { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; cursor: pointer; white-space: nowrap; }
-  .choice input { margin: 0; accent-color: var(--ink); }
+  .choice input { margin: 0; accent-color: var(--accent); }
   .folders { display: grid; margin: 0; padding: 0; border: 1px solid var(--rule); border-radius: 7px; }
   .folders li { list-style: none; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px; align-items: center; padding: 8px 10px; }
   .folders li + li { border-top: 1px solid var(--rule); }

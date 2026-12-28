@@ -59,10 +59,10 @@ fn check_key_at(api: &str, key: &str) -> Result<()> {
         return Err(anyhow!("There’s no OpenRouter API key yet"));
     }
     let agent: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(30))).http_status_as_error(false).build().into();
-    let response = agent.get(format!("{api}/key")).header("Authorization", format!("Bearer {}", key.trim())).call().map_err(|e| anyhow!("OpenRouter isn’t reachable ({e})"))?;
+    let response = agent.get(format!("{api}/key")).header("Authorization", format!("Bearer {}", key.trim())).call().map_err(|e| anyhow!("OpenRouter is not reachable ({e})"))?;
     match response.status().as_u16() {
         200 => Ok(()),
-        401 | 403 => Err(anyhow!("OpenRouter didn’t accept the API key. Check that all of it was copied.")),
+        401 | 403 => Err(anyhow!("OpenRouter API key is not valid. Check that all of it was copied.")),
         code => Err(anyhow!("OpenRouter answered {code}")),
     }
 }
@@ -142,7 +142,7 @@ pub fn transcribe(api: &str, key: &str, model: &str, wav: &[u8]) -> Result<Vec<L
         .post(format!("{api}/audio/transcriptions"))
         .header("Authorization", format!("Bearer {key}"))
         .send_json(&body)
-        .map_err(|e| anyhow!("OpenRouter isn’t reachable ({e})"))?;
+        .map_err(|e| anyhow!("OpenRouter is not reachable ({e})"))?;
     let status = response.status().as_u16();
     if status == 429 {
         let wait = response.headers().get("retry-after").and_then(|v| v.to_str().ok()).and_then(|v| v.trim().parse::<u64>().ok());
@@ -165,7 +165,7 @@ pub fn transcribe(api: &str, key: &str, model: &str, wav: &[u8]) -> Result<Vec<L
 /// What OpenRouter turning a request away means, in words for whoever asked.
 fn refused(code: u16, answer: &str) -> anyhow::Error {
     match code {
-        401 => anyhow!("OpenRouter didn’t accept the API key. Check it in Settings."),
+        401 => anyhow!("OpenRouter API key is not valid. Check it in Settings."),
         402 => anyhow!("The OpenRouter account is out of credit. Add some at openrouter.ai."),
         429 => anyhow!("OpenRouter is taking no more requests for now. Try again in a minute."),
         code => {
@@ -193,7 +193,7 @@ pub fn chat(api: &str, key: &str, system: &str, prompt: &str, effort: Option<&st
         .post(format!("{api}/chat/completions"))
         .header("Authorization", format!("Bearer {key}"))
         .send_json(&body)
-        .map_err(|e| anyhow!("OpenRouter isn’t reachable ({e})"))?;
+        .map_err(|e| anyhow!("OpenRouter is not reachable ({e})"))?;
     let status = response.status().as_u16();
     if status != 200 {
         let answer = response.body_mut().read_to_string().unwrap_or_default();
@@ -433,7 +433,7 @@ mod tests {
     fn says_what_went_wrong() {
         let (api, asked) = stand_in(401, json!({ "error": { "code": 401, "message": "No auth credentials found" } }));
         let error = transcribe(&api, "", "elevenlabs/scribe-v2", b"").unwrap_err().to_string();
-        assert_eq!(error, "OpenRouter didn’t accept the API key. Check it in Settings.");
+        assert_eq!(error, "OpenRouter API key is not valid. Check it in Settings.");
         asked.join().unwrap();
         let (api, asked) = stand_in(200, json!({ "text": "こんにちは。" }));
         let error = transcribe(&api, "a-key", "elevenlabs/scribe-v2", b"").unwrap_err().to_string();

@@ -8,7 +8,7 @@
   import { goto } from "$app/navigation";
   import { onMount } from "svelte";
   import Cover from "$lib/Cover.svelte";
-  import Icon from "$lib/Icon.svelte";
+  import PageTop from "$lib/PageTop.svelte";
   import StatTiles from "$lib/StatTiles.svelte";
   import { callKept, errorText, kept, setWindowTitle, type Stats } from "$lib/api";
   import { app } from "$lib/state.svelte";
@@ -27,7 +27,7 @@
 
   onMount(() => {
     app.dark = false;
-    setWindowTitle("Stats — Telly");
+    setWindowTitle("Statistics — Telly");
     callKept<Stats>("stats")
       .then((s) => {
         stats = s;
@@ -58,7 +58,7 @@
   function change(now: number, before: number, what: string): string {
     if (before === 0) return now === 0 ? "" : `None in ${what}`;
     const d = Math.round((100 * (now - before)) / before);
-    return d === 0 ? `Same as ${what}` : `${d > 0 ? "Up" : "Down"} ${Math.abs(d)}% on ${what}`;
+    return d === 0 ? `Same as ${what}` : `${d > 0 ? "Up" : "Down"} ${Math.abs(d)}% from ${what}`;
   }
 
   /** A round step for an axis that climbs by about `x` a line. */
@@ -108,7 +108,7 @@
           ? `${MONTHS[from.getMonth()]} ${from.getFullYear()} – ${MONTHS[today.getMonth()]} ${today.getFullYear()}`
           : stats.days.length
             ? `Since ${dayName(first, true)}`
-            : "Nothing watched yet";
+            : "";
       since = period === "m12" ? "in these 12 months" : stats.days.length ? `since ${dayName(first, true)}` : "";
     }
     const startKey = dayKey(start);
@@ -150,10 +150,10 @@
     const dayCount = daysBetween(start, today) + 1;
     const hours = seconds / 3600;
     const tiles = [
-      { label: "Time watched", parts: durationParts(seconds), sub: byDay ? change(seconds, prev.seconds, before) : seconds ? `${duration(seconds / dayCount)} a day on average` : "" },
+      { label: "Time watched", parts: durationParts(seconds), sub: byDay ? change(seconds, prev.seconds, before) : seconds ? `${duration(seconds / dayCount)} per day` : "" },
       { label: "Episodes", parts: [{ n: num(episodes), unit: "" }], sub: byDay ? change(episodes, prev.episodes, before) : shows.size ? `From ${count(shows.size, "show")}` : "" },
       { label: "Lines", parts: [{ n: num(lines), unit: "" }], sub: count(chars, "character") },
-      { label: "Cards mined", parts: [{ n: num(cards), unit: "" }], sub: byDay ? change(cards, prev.cards, before) : hours >= 1 ? `About ${num(Math.round(cards / hours))} an hour` : "" },
+      { label: "Cards", parts: [{ n: num(cards), unit: "" }], sub: byDay ? change(cards, prev.cards, before) : hours >= 1 ? `About ${num(Math.round(cards / hours))} per hour` : "" },
     ];
 
     // The time chart: up to four lines, at round hours (or quarter hours, when no bar reaches an hour).
@@ -170,11 +170,11 @@
     const bars = buckets.map((b) => ({
       ...b,
       h: Math.round((H * b.seconds) / 3600 / axis),
-      text: [b.when, b.seconds > 0 ? duration(b.seconds) : "Nothing watched", b.seconds > 0 ? count(b.episodes, "episode") : "", b.cards ? count(b.cards, "card") : ""]
+      text: [b.when, b.seconds > 0 ? duration(b.seconds) : "No viewing", b.seconds > 0 ? count(b.episodes, "episode") : "", b.cards ? count(b.cards, "card") : ""]
         .filter(Boolean)
-        .join(" · "),
+        .join(", "),
     }));
-    const summary = seconds > 0 ? `Watched on ${num(watched)} of ${count(dayCount, "day")} · Most: ${duration(top.seconds)}, ${top.when}` : "Nothing watched";
+    const summary = seconds > 0 ? `${num(watched)} of ${count(dayCount, "day")}, longest: ${duration(top.seconds)}, ${top.when}` : "No viewing";
 
     // Known words at the end of each bar's day or month, by the day their first card was made.
     const totalKnown = stats.words.reduce((a, w) => a + w.n, 0);
@@ -198,11 +198,11 @@
       v,
       x: xAt(i),
       y: (WH * (v - lo)) / (hi - lo),
-      text: `${byDay ? buckets[i].when : `End of ${buckets[i].when}`} · ${count(v, "word")} known`,
+      text: `${byDay ? buckets[i].when : `End of ${buckets[i].when}`}, ${count(v, "word")} known`,
     }));
     const meters = [
-      { label: "In what you watched", uses, known },
-      { label: "In your library", uses: stats.library.uses, known: stats.library.known },
+      { label: "In watched episodes", uses, known },
+      { label: "In the library", uses: stats.library.uses, known: stats.library.known },
     ]
       .filter((m) => m.uses > 0)
       .map((m) => ({ label: m.label, pct: Math.round((100 * m.known) / m.uses) }));
@@ -219,7 +219,7 @@
         return {
           card,
           what: `${f.rewatch ? "Rewatched" : "Finished"} ${dayName(new Date(f.at), new Date(f.at).getFullYear() !== today.getFullYear())}`,
-          sub: `${card.movie ? "Movie" : count(card.episodes, "episode")} · ${count(card.cards, "card")}`,
+          sub: `${card.movie ? "Movie" : count(card.episodes, "episode")}, ${count(card.cards, "card")}`,
         };
       });
 
@@ -238,31 +238,24 @@
   const wReadout = $derived(view ? (wOn ? view.wPts[whover].text : view.wSummary) : "");
 </script>
 
-<div class="st scroll">
+<div class="page scroll">
+  <PageTop title="Statistics" />
+  <div class="chips" role="group" aria-label="Period">
+    {#each PERIODS as [p, label] (p)}
+      <button type="button" aria-pressed={period === p} onclick={() => pick(p)}>{label}</button>
+    {/each}
+  </div>
   <div class="st-in">
-    <div class="st-top">
-      <button type="button" class="back" onclick={() => goto("/")}><Icon name="back" /><span>Back to library</span></button>
-      <div class="st-head">
-        <div class="st-title">
-          <h1>Stats</h1>
-          {#if view}<p>{view.range}</p>{/if}
-        </div>
-        <div class="seg" role="group" aria-label="Period">
-          {#each PERIODS as [p, label] (p)}
-            <button type="button" aria-pressed={period === p} onclick={() => pick(p)}>{label}</button>
-          {/each}
-        </div>
-      </div>
-    </div>
-
     {#if error}<p class="err">{error}</p>{/if}
 
     {#if view}
       <StatTiles tiles={view.tiles} />
 
+      {#if view.range}<p class="muted range">{view.range}</p>{/if}
+
       <section aria-labelledby="h-time">
         <div class="sec-head">
-          <h2 id="h-time">{view.byDay ? "Each day" : "Each month"}</h2>
+          <h2 id="h-time">{view.byDay ? "Time per Day" : "Time per Month"}</h2>
           <p class="readout" aria-live="polite">{readout}</p>
         </div>
         <div class="chart">
@@ -293,7 +286,7 @@
           {#if view.totalKnown}<p class="readout" aria-live="polite">{wReadout}</p>{/if}
         </div>
         {#if !view.totalKnown}
-          <p class="note">No known words yet. Choose which of your Anki cards count in Settings → Cards and Anki → Known words.</p>
+          <p class="note">No known words. The Anki cards to count can be selected in Settings.</p>
         {:else}
           <div class="words">
             <div class="w-side">
@@ -355,7 +348,7 @@
             {/each}
           </div>
         {:else}
-          <p class="note shelf-empty">Nothing finished {view.since || "yet"}.</p>
+          <p class="note shelf-empty">No finished shows.</p>
         {/if}
       </section>
     {/if}
@@ -363,18 +356,12 @@
 </div>
 
 <style>
-  .st { position: absolute; inset: 0; overflow: auto; padding: 22px 32px 56px; }
-  .st-in { max-width: 1080px; margin: 0 auto; display: flex; flex-direction: column; gap: 36px; }
-  .st-top { display: flex; flex-direction: column; gap: 14px; }
-  .st-top .back { align-self: flex-start; }
-  .st-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; }
-  .st-title { display: flex; flex-direction: column; gap: 4px; }
-  h1 { font: 600 30px/1.2 var(--font-display); letter-spacing: -.01em; }
-  .st-title p { font-size: 13.5px; color: var(--ink-2); }
+  .st-in { max-width: 1080px; display: flex; flex-direction: column; gap: 32px; }
+  .range { margin: -20px 0 -14px; }
   section { display: flex; flex-direction: column; gap: 14px; }
   .sec-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; }
   .sec-head.start { justify-content: flex-start; gap: 10px; }
-  h2 { font: 600 17px/1.2 var(--font-ui); }
+  h2 { font: 700 17px/1.2 var(--font-ui); }
   .readout, .sec-count { font-size: 13px; color: var(--ink-2); }
   .note { font-size: 14px; color: var(--ink-2); }
 
@@ -389,7 +376,7 @@
   .hit { flex: 1 1 0; min-width: 0; height: 100%; padding: 0; border: 0; background: transparent; cursor: default; }
   .hit:focus-visible { outline-offset: -2px; }
   .bar-hit { display: flex; align-items: flex-end; justify-content: center; }
-  .bar { display: block; width: min(24px, 70%); border-radius: 4px 4px 0 0; background: var(--ink); }
+  .bar { display: block; width: min(24px, 70%); border-radius: 4px 4px 0 0; background: var(--accent); }
   .bar.dim { opacity: .2; }
   .xl { display: flex; height: 15px; }
   .xl > span { flex: 1 1 0; min-width: 0; position: relative; }
@@ -406,13 +393,13 @@
   .m-text { display: flex; justify-content: space-between; gap: 12px; font-size: 13.5px; }
   .m-pct { font-weight: 600; font-variant-numeric: tabular-nums; }
   .m-bar { display: block; height: 8px; border-radius: 4px; overflow: hidden; background: var(--sunk); }
-  .m-bar i { display: block; height: 100%; border-radius: 4px; background: var(--ink); }
+  .m-bar i { display: block; height: 100%; border-radius: 4px; background: var(--accent); }
   .w-chart { flex: 2 1 420px; min-width: 0; }
   .plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-  .w-area { fill: var(--ink); fill-opacity: .08; stroke: none; }
-  .w-line { fill: none; stroke: var(--ink); stroke-width: 2px; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+  .w-area { fill: var(--accent); fill-opacity: .08; stroke: none; }
+  .w-line { fill: none; stroke: var(--accent); stroke-width: 2px; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
   .cross { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--rule-2); pointer-events: none; }
-  .dot { position: absolute; width: 9px; height: 9px; margin: 0 0 -4.5px -4.5px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 2px var(--bg); pointer-events: none; }
+  .dot { position: absolute; width: 9px; height: 9px; margin: 0 0 -4.5px -4.5px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--bg); pointer-events: none; }
   .w-ends { display: flex; justify-content: space-between; gap: 12px; font-size: 11.5px; line-height: 1.2; color: var(--ink-2); }
 
   /* finished */
@@ -422,7 +409,7 @@
   .fin :global(.cv) { transition: transform .15s; }
   .fin:not(:disabled):hover :global(.cv) { transform: translateY(-2px); }
   .fin:disabled { cursor: default; }
-  .fin:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; border-radius: 4px; }
+  .fin:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
   .f-title { margin-top: 9px; font: 600 13.5px/1.3 var(--font-ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .f-what { font-size: 12.5px; line-height: 1.3; color: var(--ink-2); }
   .f-sub { font-size: 12px; line-height: 1.3; color: var(--ink-2); }

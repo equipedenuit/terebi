@@ -248,7 +248,7 @@ pub fn clip_bounds(lines: &[Line], line: &Line, padding: &str) -> (f64, f64) {
 /// Notes Beacon (or polling) just reported. Runs off the listener's thread.
 pub fn notes_found(backend: &Backend, ids: Vec<i64>) {
     if let Err(e) = take_notes(backend, &ids) {
-        backend.push_event("failed", "Couldn’t finish the card", &format!("{e:#}"), ids.first().copied().unwrap_or(0), 0);
+        backend.push_event("failed", "Could not complete the card", &format!("{e:#}"), ids.first().copied().unwrap_or(0), 0);
     }
 }
 
@@ -291,7 +291,7 @@ fn take_notes(backend: &Backend, ids: &[i64]) -> Result<()> {
             let why = if lines.is_empty() {
                 "This episode has no subtitle lines to cut a clip from.".to_string()
             } else {
-                format!("Its sentence isn’t one of this episode’s lines, so Telly left it as it is: {}", sentence.trim())
+                format!("The sentence is not in the subtitles of this episode: {}", sentence.trim())
             };
             backend.push_event("failed", "Card not finished", &why, note.id, 0);
             continue;
@@ -325,7 +325,7 @@ pub fn add_line_to_last_card(backend: &Backend, episode_id: i64, start: f64, end
 
 /// Tries a failed card again.
 pub fn retry(backend: &Backend, job_id: i64) -> Result<()> {
-    let job = backend.db.mine_job(job_id)?.ok_or_else(|| anyhow!("That card’s job is gone"))?;
+    let job = backend.db.mine_job(job_id)?.ok_or_else(|| anyhow!("The card is no longer available"))?;
     backend.db.update_mine_job(job.id, "pending", "", 0)?;
     if let Ok(mut nb) = backend.cards.not_before.lock() {
         nb.remove(&job.id);
@@ -402,12 +402,12 @@ pub fn worker(backend: &Backend) {
 }
 
 fn finish(backend: &Backend, job: &MineJob) -> Result<()> {
-    let episode = backend.db.episode(job.episode_id)?.ok_or_else(|| anyhow!("The episode is no longer in Telly"))?;
-    let show = backend.db.show(episode.show_id)?.ok_or_else(|| anyhow!("The show is no longer in Telly"))?;
+    let episode = backend.db.episode(job.episode_id)?.ok_or_else(|| anyhow!("The episode is no longer in the library"))?;
+    let show = backend.db.show(episode.show_id)?.ok_or_else(|| anyhow!("The show is no longer in the library"))?;
     let tools = backend.tools();
-    let ffmpeg = tools.ffmpeg.ok_or_else(|| anyhow!("Telly needs ffmpeg to cut clips. Choose it in Settings."))?;
+    let ffmpeg = tools.ffmpeg.ok_or_else(|| anyhow!("FFmpeg is needed. Select it in Settings."))?;
     if !tools.can_clip {
-        return Err(anyhow!("This ffmpeg can’t make AVIF and Opus (it needs libsvtav1 and libopus)"));
+        return Err(anyhow!("FFmpeg with libsvtav1 and libopus is needed"));
     }
     let (video, audio_index) = if episode.media_state == "ready" && !episode.play_path.is_empty() {
         (PathBuf::from(&episode.play_path), episode.audio_index)
@@ -447,7 +447,7 @@ fn finish(backend: &Backend, job: &MineJob) -> Result<()> {
         let after = anki::notes_info(&url, &[job.note_id])?.into_iter().next();
         let landed = after.is_some_and(|n| update.keys().all(|k| n.field(k).is_some_and(|v| !v.trim().is_empty())));
         if !landed {
-            return Err(anyhow!("The card is open in Anki’s browser, so Telly can’t change it yet. Close it and Telly will try again."));
+            return Err(anyhow!("The card is open in the Anki browser. Close it to continue."));
         }
     }
     anki::add_tags(&url, &[job.note_id], &format!("telly telly::{}", slug(&show.title)))?;
@@ -460,8 +460,8 @@ fn finish(backend: &Backend, job: &MineJob) -> Result<()> {
 /// word's own fields and the sentence; the clip of the line and where it's
 /// from are added here, into the fields Settings names.
 pub fn add_word_card(backend: &Backend, episode_id: i64, start: f64, end: f64, text: &str, mut fields: Map<String, Value>) -> Result<Value> {
-    let episode = backend.db.episode(episode_id)?.ok_or_else(|| anyhow!("The episode is no longer in Telly"))?;
-    let show = backend.db.show(episode.show_id)?.ok_or_else(|| anyhow!("The show is no longer in Telly"))?;
+    let episode = backend.db.episode(episode_id)?.ok_or_else(|| anyhow!("The episode is no longer in the library"))?;
+    let show = backend.db.show(episode.show_id)?.ok_or_else(|| anyhow!("The show is no longer in the library"))?;
     let url = anki_url(backend);
     let f = self::fields(backend);
     let lines = played_lines(backend, episode_id);

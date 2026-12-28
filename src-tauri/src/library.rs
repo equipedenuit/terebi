@@ -366,7 +366,7 @@ pub fn look(backend: &Arc<Backend>) {
 
 /// Looks in the folders of the library `at` in the list for new shows now (Look for new shows, in Settings).
 pub fn look_now(backend: &Arc<Backend>, at: usize) -> Result<()> {
-    let library = libraries(backend)?.into_iter().nth(at).ok_or_else(|| anyhow!("That library isn’t in Settings any more"))?;
+    let library = libraries(backend)?.into_iter().nth(at).ok_or_else(|| anyhow!("The library was removed"))?;
     change_adding(backend, |folders| {
         for folder in &library.folders {
             if !folders.iter().any(|f| same(f, folder)) {
@@ -616,7 +616,7 @@ fn own_folder(folders: &[PathBuf], lengths: &[Option<f64>]) -> bool {
 /// lying loose in it, a film each. What's in Telly already is left out, and
 /// counted in `have`.
 pub fn chosen(backend: &Backend, folder: &str) -> Result<serde_json::Value> {
-    let (folders, videos) = contents(folder).ok_or_else(|| anyhow!("Telly can’t read {folder}. Is it a folder?"))?;
+    let (folders, videos) = contents(folder).ok_or_else(|| anyhow!("{folder} could not be read."))?;
     let rips = in_telly(backend)?;
     let has = |path: &Path| {
         let below_it = format!("{}/", key(&path.to_string_lossy()));
@@ -1394,7 +1394,7 @@ mod tests {
         // AniList can't be asked: tried again after each wait, until it can.
         let add = || {
             count(&tries);
-            if tries.get() < 3 { Err(anyhow!("AniList isn’t reachable")) } else { Ok("added") }
+            if tries.get() < 3 { Err(anyhow!("AniList is not reachable")) } else { Ok("added") }
         };
         let wait = || {
             count(&waits);

@@ -14,16 +14,16 @@
   ["[ and ]", "Slower and faster"],
   ["S", "Show subtitles"],
   ["B", "Blur subtitles until hovered"],
-  ["Hold Tab", "Show the rip’s English subtitles"],
+  ["Hold Tab", "Show English subtitles"],
   ["Z and X", "Subtitles earlier and later"],
   ["T", "Show transcript"],
   ["V", "Show filters"],
   ["M", "Add the line to the last card"],
   ["E", "Explain the line"],
-  ["P", "Show Previously on"],
+  ["P", "Show recap"],
   ["F", "Fullscreen"],
-  ["I", "Small player, on top of other windows"],
-  ["Esc", "Close, or leave fullscreen or the small player"],
+  ["I", "Mini player"],
+  ["Esc", "Close, or leave fullscreen or the mini player"],
   ["?", "Show shortcuts"],
   ];
 
@@ -31,30 +31,30 @@
   const BUTTONS: [string, string][] = [
     ["A", "Play or pause"],
     ["D-pad ↑ and ↓", "Previous and next line"],
-    ["Start, L3 or D-pad →", "Look up the line’s first word"],
-    ["D-pad ←", "Look up the line’s last word"],
-    ["L1 and R1, or the left stick", "Back and on 10 seconds"],
+    ["Start, L3 or D-pad →", "Look up the first word"],
+    ["D-pad ←", "Look up the last word"],
+    ["L1 and R1, or the left stick", "Back and forward 10 seconds"],
     ["Y", "Replay the line"],
-    ["X", "Skip the opening or outro when offered, else explain the line"],
-    ["Start, held", "Move around the player’s controls"],
+    ["X", "Skip opening or ending, or explain the line"],
+    ["Start, held", "Select the player controls"],
     ["Select", "Show the buttons"],
-    ["B", "Close what’s open, or leave the episode"],
+    ["B", "Close or leave"],
   ];
   const LOOKING: [string, string][] = [
     ["Left stick ← and →", "Previous and next word"],
     ["Left stick or D-pad ↑ and ↓", "Previous and next line"],
-    ["D-pad ← and →", "One character back or on"],
+    ["D-pad ← and →", "Previous and next character"],
     ["L1 and R1", "Previous and next entry"],
     ["Right stick", "Scroll the definitions"],
-    ["A", "Add the entry’s card"],
-    ["Y", "Hear the line"],
-    ["B, Start or L3", "Close, and carry on"],
+    ["A", "Add card"],
+    ["Y", "Replay the line"],
+    ["B, Start or L3", "Close and continue"],
   ];
 </script>
 
 <div class="endov" role="presentation" onclick={(e) => e.target === e.currentTarget && onclose()}>
   <div class="end-card keys-card" role="dialog" aria-label={onPhone ? "Buttons" : "Shortcuts"}>
-    <h3>{onPhone ? "A controller’s buttons" : "Shortcuts"}</h3>
+    <h3>{onPhone ? "Controller" : "Shortcuts"}</h3>
     <dl class="keys">
       {#each onPhone ? BUTTONS : SHORTCUTS as [key, what] (key)}
         <dt>{key}</dt>
@@ -62,7 +62,7 @@
       {/each}
     </dl>
     {#if onPhone}
-      <h4>With a word looked up</h4>
+      <h4>While Looking Up a Word</h4>
       <dl class="keys">
         {#each LOOKING as [key, what] (key)}
           <dt>{key}</dt>

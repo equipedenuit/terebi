@@ -64,14 +64,14 @@ export function kindOf(s: ShowCard): string {
   }
 }
 
-/** "3 seasons · 2 movies · 1 OVA". */
+/** "3 seasons, 2 movies, 1 OVA". */
 export function partsText(parts: ShowCard[]): string {
   const count = (kind: (s: ShowCard) => boolean) => parts.filter(kind).length;
   const movies = count((s) => s.movie);
   const ovas = count((s) => !s.movie && s.format === "OVA");
   const specials = count((s) => !s.movie && (s.format === "SPECIAL" || s.format === ""));
   const seasons = parts.length - movies - ovas - specials;
-  return [seasons ? plural(seasons, "season") : "", movies ? plural(movies, "movie") : "", ovas ? plural(ovas, "OVA") : "", specials ? plural(specials, "special") : ""].filter(Boolean).join(" · ");
+  return [seasons ? plural(seasons, "season") : "", movies ? plural(movies, "movie") : "", ovas ? plural(ovas, "OVA") : "", specials ? plural(specials, "special") : ""].filter(Boolean).join(", ");
 }
 
 /** Whether an anime is being watched: a part of it is, or you've finished a season and its next one waits. */
@@ -95,3 +95,21 @@ export function animeStatus(a: AnimeCard): { text: string; sub: string; ok?: boo
 export function wordsOf(a: AnimeCard): { uses: number; known: number } {
   return a.parts.reduce((sum, p) => ({ uses: sum.uses + p.wordsUses, known: sum.known + p.wordsKnown }), { uses: 0, known: 0 });
 }
+
+/** The line under an anime's name on its cover: how much of it was watched, or how much there is. */
+export function coverLine(a: AnimeCard): string {
+  const coming = a.parts.reduce((n, p) => n + (p.phone?.getting ?? 0), 0);
+  if (coming) return `Downloading ${plural(coming, "episode")}`;
+  if (a.parts.every((p) => p.status === "finished")) return "Watched";
+  const { next } = a.current;
+  if (!a.current.phone && next?.mediaState === "working") return `Preparing, ${Math.round(next.mediaProgress * 100)}%`;
+  if (a.parts.length > 1) return partsText(a.parts);
+  const s = a.current;
+  // Added without episodes (planned.svelte.ts).
+  if (!s.episodes) return "Not downloaded";
+  if (s.movie) return "Movie";
+  return s.watched ? `${s.watched} of ${s.episodes} watched` : plural(s.episodes, "episode");
+}
+
+/** Whether an anime's next episode can be played here and now. */
+export const playable = (s: ShowCard) => !!s.next && (s.phone ? !!s.next.onPhone : s.next.ready);

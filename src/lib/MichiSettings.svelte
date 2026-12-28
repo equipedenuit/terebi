@@ -75,24 +75,21 @@
 
 <section class="group" id="michi">
   <h3>Michi</h3>
-  <p class="lede">
-    Michi is a study tracker on a server of your own. Telly can send it what you watch on this {onPhone ? "phone" : "PC"}: each sitting’s show and episode, when it began and ended, the time it played, and how many lines and characters played, and each card’s number in Anki, show, episode and time. The text of the lines isn’t sent.
-    {onPhone ? "Your PC sends what you watch there itself. Cards added on the phone with Telly 0.18.0 or earlier aren’t sent." : "Telly on your phone sends what you watch there itself."}
-  </p>
+  <p class="lede">Sends viewing times and card numbers from this {onPhone ? "phone" : "PC"} to a Michi server. The text of the lines is not sent.</p>
   <div class="card">
     <label class="row tall">
-      <span class="what"><b>Address</b><small>It starts with https://</small></span>
+      <span class="what"><b>Address</b></span>
       <input class="input mono" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://michi.example.com" bind:value={address} aria-invalid={wrong?.at === "address"} aria-describedby={wrong?.at === "address" ? "michi-address-wrong" : undefined} onchange={() => save("address", { address })} />
       {@render problem("address")}
     </label>
     <label class="row switch" class:off={!ready}>
-      <span class="what"><b>Send what you watch to Michi</b><small>{ready ? "Everything so far goes first, then what’s new as you watch." : "Enter the address first."}</small>{@render problem("on")}</span>
+      <span class="what"><b>Send viewing data</b>{#if !ready}<small>Enter the address first.</small>{/if}{@render problem("on")}</span>
       <input type="checkbox" checked={michi?.on ?? false} disabled={!ready} onchange={async (e) => { const box = e.currentTarget; if (!(await save("on", { on: box.checked }))) box.checked = michi?.on ?? false; }} />
     </label>
     <div class="row">
       <span class="inline">
-        <button type="button" class="btn quiet" disabled={!ready || testing} onclick={test}>{testing ? "Testing…" : "Test connection"}</button>
-        <button type="button" class="btn quiet" disabled={!michi?.on || michi.sending} title="Sends everything again. Michi counts nothing twice." onclick={sendNow}>Send now</button>
+        <button type="button" class="btn quiet" disabled={!ready || testing} onclick={test}>{testing ? "Testing…" : "Test Connection"}</button>
+        <button type="button" class="btn quiet" disabled={!michi?.on || michi.sending} onclick={sendNow}>Send Now</button>
       </span>
       <span class="what" role="status">{#if works}<small class="good">{works}</small>{/if}</span>
       {@render problem("test")}
@@ -108,15 +105,15 @@
 
 <style>
   .group { display: grid; gap: 10px; scroll-margin-top: 14px; }
-  h3 { font: 600 12.5px/1.2 var(--font-ui); color: var(--ink-2); }
+  h3 { font: 700 15px/1.3 var(--font-ui); }
   .lede { color: var(--ink-2); font-size: 14px; max-width: 70ch; }
-  .card { border: 1px solid var(--rule); border-radius: 10px; background: var(--surface); }
+  .card { border-radius: var(--card); background: var(--surface); }
   .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 13px 18px; min-height: 44px; }
   .row + .row { border-top: 1px solid var(--rule); }
   .row.tall { display: grid; gap: 9px; }
   .switch { cursor: pointer; flex-wrap: nowrap; }
   .switch.off { cursor: default; }
-  .switch input { width: 18px; height: 18px; margin: 0; accent-color: var(--ink); flex: none; }
+  .switch input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); flex: none; }
   .status { flex-wrap: nowrap; align-items: baseline; }
   .what { flex: 1 1 240px; display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
   .what:empty { display: none; }
@@ -126,8 +123,9 @@
   small.wrong { color: var(--bad); }
   .inline { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   .input, .btn { min-height: 44px; }
+  .card .input, .card .btn { background: var(--sunk); }
   .input::placeholder { color: var(--ink-2); opacity: 1; }
-  .input:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .input[aria-invalid="true"] { border-color: var(--bad); }
   .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
   .dot.ok { background: var(--ok-dot); }

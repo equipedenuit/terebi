@@ -397,19 +397,19 @@ fn episode_set(found: &[(Release, bool)], query: &str, wanted: &Wanted) -> Optio
 /// A release's .torrent file.
 pub fn torrent_file(url: &str) -> Result<Vec<u8>> {
     if !url.starts_with("http") {
-        return Err(anyhow!("There’s no .torrent file to fetch"));
+        return Err(anyhow!("No .torrent file available"));
     }
     let bytes = fetch(url, &[])?;
     // A .torrent file is a bencoded dictionary.
     if bytes.first() != Some(&b'd') {
-        return Err(anyhow!("The search site didn’t send a .torrent file"));
+        return Err(anyhow!("The search site did not send a .torrent file"));
     }
     Ok(bytes)
 }
 
 /// Asks nyaa for `url`. A dropped connection is asked again, twice, before giving up.
 fn fetch(url: &str, params: &[(&str, &str)]) -> Result<Vec<u8>> {
-    let mut failed = anyhow!("The search site isn’t reachable");
+    let mut failed = anyhow!("The search site is not reachable");
     for attempt in 0..3u64 {
         if attempt > 0 {
             std::thread::sleep(Duration::from_secs(2 * attempt));
@@ -417,13 +417,13 @@ fn fetch(url: &str, params: &[(&str, &str)]) -> Result<Vec<u8>> {
         let mut response = match agent().get(url).query_pairs(params.iter().copied()).header("User-Agent", USER_AGENT).call() {
             Ok(r) => r,
             Err(e) => {
-                failed = anyhow!("The search site isn’t reachable ({e})");
+                failed = anyhow!("The search site is not reachable ({e})");
                 continue;
             }
         };
         match response.status().as_u16() {
             200 => {}
-            429 => return Err(anyhow!("The search site asked Telly to slow down. Try again in a minute.")),
+            429 => return Err(anyhow!("Too many requests to the search site. Try again in a minute.")),
             code if code >= 500 => {
                 failed = anyhow!("The search site answered {code}");
                 continue;
@@ -432,7 +432,7 @@ fn fetch(url: &str, params: &[(&str, &str)]) -> Result<Vec<u8>> {
         }
         match response.body_mut().with_config().limit(8 * 1024 * 1024).read_to_vec() {
             Ok(bytes) => return Ok(bytes),
-            Err(e) => failed = anyhow!("The search site’s answer was cut off ({e})"),
+            Err(e) => failed = anyhow!("The answer of the search site was incomplete ({e})"),
         }
     }
     Err(failed)
@@ -449,7 +449,7 @@ fn parse(html: &str, site: &str) -> Result<Found> {
     let re = |cell: &'static OnceLock<Regex>, pattern: &str| cell.get_or_init(|| Regex::new(pattern).expect("a valid pattern"));
     // A page that isn't nyaa's search has no table of torrents.
     if !html.contains("torrent-list") {
-        return Err(anyhow!("That isn’t a search page Telly can read. Check the search site in Settings → Library and downloads."));
+        return Err(anyhow!("The search site could not be read. Check its address in Settings."));
     }
     let row = re(&ROW, r#"(?s)<tr class="(default|success|danger)">(.*?)</tr>"#);
     let view = re(&VIEW, r#"<a href="/view/(\d+)" title="([^"]*)""#);

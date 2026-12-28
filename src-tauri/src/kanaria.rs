@@ -114,7 +114,7 @@ mod model {
             // Half the processor, so playing stays smooth.
             config.model_config.num_threads = std::thread::available_parallelism().map_or(4, |n| n.get() / 2).clamp(1, 8) as i32;
             config.decoding_method = Some("greedy_search".into());
-            OfflineRecognizer::create(&config).map(Kanaria).ok_or_else(|| anyhow!("Kanaria’s model didn’t load. Get Kanaria again in Settings."))
+            OfflineRecognizer::create(&config).map(Kanaria).ok_or_else(|| anyhow!("Kanaria could not be loaded. Download it again in Settings."))
         }
 
         /// The lines heard in `samples` (mono, at `RATE`), timed from their
@@ -150,7 +150,7 @@ pub struct Kanaria;
 #[cfg(target_os = "android")]
 impl Kanaria {
     pub fn load(_dir: &Path) -> anyhow::Result<Self> {
-        anyhow::bail!("Kanaria isn’t on the phone: subtitles are made on the PC")
+        anyhow::bail!("Kanaria is not available on the phone")
     }
 
     pub fn hear(&self, _samples: &[i16], _heard: impl FnMut(f64)) -> Vec<Line> {

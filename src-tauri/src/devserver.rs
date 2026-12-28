@@ -36,14 +36,11 @@ fn main() {
     } else {
         telly_lib::search::start(backend.clone());
         telly_lib::series::gather(&backend);
+        // Lending to a phone, as long as Settings says so: another dev server started with TELLY_PHONE is one.
+        telly_lib::phone::start_sharing(backend.clone());
     }
     if std::env::var_os("TELLY_MINING").is_some() {
         backend.start_mining();
-    }
-    // TELLY_REMOTE: the page that downloads from your phone's browser too.
-    #[cfg(target_os = "linux")]
-    if std::env::var_os("TELLY_REMOTE").is_some() {
-        telly_lib::remote::start(backend.clone());
     }
     let server = tiny_http::Server::http(("127.0.0.1", port)).expect("starting the server");
     println!("telly-devserver on http://127.0.0.1:{port}, data in {}", dir.display());

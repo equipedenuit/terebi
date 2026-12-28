@@ -24,12 +24,12 @@
       (entries.length
         ? ""
         : progress.installing
-          ? `Your dictionaries are being installed (${progress.installing}).`
+          ? `Installing dictionaries (${progress.installing}).`
           : !progress.count
             ? onPhone
-              ? "No dictionaries yet: Sync on the Library gets yours from the PC."
-              : "No dictionaries yet: choose their folder in Settings → Lookups and names."
-            : "No word starts here."),
+              ? "No dictionaries. They are copied from the PC when it is connected."
+              : "No dictionaries. Their folder can be selected in Settings, Dictionaries and Names."
+            : "No word found."),
   );
 
   /** The popup flat on the page, for the second screen. */
@@ -131,7 +131,7 @@
   }
 </script>
 
-<div class="popup" class:over={over && !fill} class:fill role="dialog" aria-label="What it means" bind:this={box} style:max-height={room && !fill ? `${room}px` : null}>
+<div class="popup" class:over={over && !fill} class:fill role="dialog" aria-label="Dictionary" bind:this={box} style:max-height={room && !fill ? `${room}px` : null}>
   <div class="entries" bind:this={host}></div>
   {#if progress.failed && !error}<p class="note">{progress.failed}</p>{/if}
 </div>

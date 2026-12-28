@@ -127,8 +127,8 @@
 <div class="modal-bg" role="presentation" onclick={(e) => e.target === e.currentTarget && onclose()}>
   <div class="scene" role="dialog" aria-label="Scene" aria-modal="true" tabindex="-1" bind:this={sheet}>
     <div class="sc-head">
-      <span class="sc-title" lang={show?.titleNative ? "ja" : undefined} title={show?.titleNative || show?.title}>{show?.titleNative || show?.title || ""}</span>
-      {#if found}<span class="sc-where">{label ? `${label} · ` : ""}{clock(found.start)}</span>{/if}
+      <span class="sc-title">{show?.title ?? ""}</span>
+      {#if found}<span class="sc-where">{label ? `${label}, ` : ""}{clock(found.start)}</span>{/if}
       <span class="grow"></span>
       <button type="button" class="pbtn" aria-label="Close" title="Close (Esc)" onclick={onclose}><Icon name="x" /></button>
     </div>
@@ -145,14 +145,14 @@
           bind:paused
           onloadedmetadata={start}
           ontimeupdate={follow}
-          onerror={() => (error = "The video couldn’t be played. Open the show to check the episode.")}
+          onerror={() => (error = "The video could not be played.")}
           onclick={toggle}
         ></video>
       {/if}
       {#if error}
         <p class="sc-note">{error}</p>
       {:else if scene && !scene.playable}
-        <p class="sc-note">{label ? `Getting ${label} ready` : "Getting ready"}</p>
+        <p class="sc-note">{label ? `Preparing ${label}` : "Preparing"}</p>
       {/if}
       <div class="sc-subs" aria-live="off">
         {#each showing as l (l.i)}
@@ -171,11 +171,11 @@
       <button type="button" class="pbtn" aria-label={paused ? "Play" : "Pause"} title="{paused ? "Play" : "Pause"} (Space)" disabled={!scene?.playable} onclick={toggle}><Icon name={paused ? "play" : "pause"} /></button>
       <button type="button" class="pbtn" aria-label="Replay" title="Replay (R)" disabled={!scene?.playable} onclick={start}><Icon name="replay" /></button>
       <span class="sep"></span>
-      <button type="button" class="pbtn" aria-label="Show previous scene" title="Show previous scene (←)" disabled={at <= 0} onclick={() => step(-1)}><Icon name="back" /></button>
+      <button type="button" class="pbtn" aria-label="Previous scene" title="Previous scene (←)" disabled={at <= 0} onclick={() => step(-1)}><Icon name="back" /></button>
       <span class="sc-pos">{at + 1} of {lines.length}</span>
-      <button type="button" class="pbtn flip" aria-label="Show next scene" title="Show next scene (→)" disabled={at >= lines.length - 1} onclick={() => step(1)}><Icon name="back" /></button>
+      <button type="button" class="pbtn flip" aria-label="Next scene" title="Next scene (→)" disabled={at >= lines.length - 1} onclick={() => step(1)}><Icon name="back" /></button>
       <span class="grow"></span>
-      <button type="button" class="btn" disabled={!scene?.playable} onclick={watch}>Watch from here</button>
+      <button type="button" class="btn" disabled={!scene?.playable} onclick={watch}>Watch from Here</button>
     </div>
 
     {#if scene}
@@ -199,7 +199,7 @@
   .scene:focus { outline: none; }
   .scene :focus-visible { outline-color: var(--vid-ink); }
   .sc-head { display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 18px; }
-  .sc-title { font: 800 16px/1.3 var(--font-jp-title); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sc-title { font: 700 16px/1.3 var(--font-ui); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .sc-where { font-size: 13px; color: var(--vid-ink-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
   .pbtn { display: grid; place-items: center; width: 38px; height: 38px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--vid-ink); cursor: pointer; flex: none; }
   .pbtn:hover:not(:disabled) { background: var(--vid-hover); }

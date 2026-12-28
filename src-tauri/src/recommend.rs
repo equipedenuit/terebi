@@ -103,14 +103,14 @@ pub struct Owned {
 }
 
 /// A show in the library or on your list that a pick is recommended from.
-#[derive(Serialize, Clone, Debug, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct From {
     pub title: String,
     pub votes: i64,
 }
 
 /// An anime to watch next.
-#[derive(Serialize, Clone, Debug)]
+#[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct Pick {
     #[serde(flatten)]
@@ -801,7 +801,7 @@ fn rows(picks: &[Pick], charts: &Charts, owned: &[Owned], listed: &[Listed], sou
     let genre_row = |genre: &str, yours: bool| row(&format!("genre:{genre}"), genre_name(genre), if yours { "One you watch a lot" } else { "Most popular on AniList" }, false, fresh(&format!("genre:{genre}")));
     let mut out = vec![
         row("suggested", "Suggested for you".into(), "", false, picks.iter().filter(|p| p.more_of.is_empty()).take(ROW).cloned().collect()),
-        row("more", "More of your anime".into(), "Seasons and movies you don’t have", false, picks.iter().filter(|p| !p.more_of.is_empty()).take(ROW).cloned().collect()),
+        row("more", "More of your anime".into(), "Missing seasons and movies", false, picks.iter().filter(|p| !p.more_of.is_empty()).take(ROW).cloned().collect()),
         row("series", "Top 10 series this week".into(), "Trending on AniList", true, top_ten("series", "series")),
     ];
     out.extend(because.next());
@@ -812,9 +812,9 @@ fn rows(picks: &[Pick], charts: &Charts, owned: &[Owned], listed: &[Listed], sou
     out.extend(because.next());
     out.push(row("finished", "Just finished".into(), "Every episode out", false, fresh("finished")));
     out.extend(genres.get(2).map(|g| genre_row(g, true)));
-    out.push(row("gems", "Hidden gems".into(), "Loved by the few who’ve seen them", false, fresh("gems")));
+    out.push(row("gems", "Hidden gems".into(), "Highly rated, little known", false, fresh("gems")));
     out.push(row("short", "Short series".into(), "13 episodes or fewer", false, fresh("short")));
-    out.push(row("top", "Best rated of all time".into(), "By AniList’s users", false, fresh("top")));
+    out.push(row("top", "Best rated of all time".into(), "Rated on AniList", false, fresh("top")));
     out.extend(genres.iter().skip(3).filter(|g| g.as_str() != "Ecchi").map(|g| genre_row(g, false)));
     out.retain(|r| !r.picks.is_empty());
     out

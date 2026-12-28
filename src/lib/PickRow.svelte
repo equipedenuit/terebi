@@ -46,10 +46,10 @@
 
 <section class="prow" aria-label={title}>
   <div class="head">
-    <h3>{#if onall}<button type="button" class="all" onclick={onall} title="Show all of {title}">{title}</button>{:else}{title}{/if}</h3>
+    <h3>{#if onall}<button type="button" class="all" onclick={onall} >{title}</button>{:else}{title}{/if}</h3>
     {#if note}<span>{note}</span>{/if}
     <span class="grow"></span>
-    {#if onall}<button type="button" class="link-btn" onclick={onall}>Show all</button>{/if}
+    {#if onall}<button type="button" class="link-btn" onclick={onall}>Show All</button>{/if}
     {#if !(edges.start && edges.end)}
       <button type="button" class="pager" aria-label="Show previous" title="Show previous" disabled={edges.start} onclick={() => slide(-1)}><Icon name="back" /></button>
       <button type="button" class="pager next" aria-label="Show next" title="Show next" disabled={edges.end} onclick={() => slide(1)}><Icon name="back" /></button>
@@ -72,12 +72,12 @@
 <style>
   .prow { min-width: 0; margin-bottom: 30px; }
   .head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-height: 36px; margin: 0 0 14px; }
-  .head h3 { font: 600 17px/1.2 var(--font-ui); }
+  .head h3 { font: 700 17px/1.2 var(--font-ui); }
   .head h3 .all { all: unset; cursor: pointer; }
   .head h3 .all:hover { text-decoration: underline; text-underline-offset: 3px; }
-  .head h3 .all:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 2px; }
+  .head h3 .all:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
   .head > span { font-size: 13px; color: var(--ink-3); }
-  .pager { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 1px solid var(--rule-2); border-radius: 6px; background: transparent; color: var(--ink); cursor: pointer; }
+  .pager { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: var(--surface); color: var(--ink); cursor: pointer; }
   .pager:hover:not(:disabled) { background: var(--sunk); }
   .pager:disabled { opacity: .35; cursor: default; }
   .pager :global(svg) { width: 16px; height: 16px; }
@@ -89,12 +89,14 @@
   .pick.ranked { padding-left: 54px; }
   .cv-box { position: relative; z-index: 1; display: block; }
   .rank { position: absolute; left: -6px; top: 236px; transform: translateY(-100%); font: 800 150px/.8 var(--font-display); font-variant-numeric: tabular-nums; letter-spacing: -.06em; color: var(--bg); -webkit-text-stroke: 2px var(--ink-3); pointer-events: none; }
-  .pick :global(.cv) { transition: transform .15s; }
-  .pick:hover :global(.cv) { transform: translateY(-2px); }
-  .pick:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; border-radius: 4px; }
-  .p-title { display: flex; align-items: baseline; gap: 8px; min-width: 0; margin-top: 9px; font: 600 13.5px/1.3 var(--font-ui); }
+  .pick :global(.cv) { transition: filter .15s; }
+  .pick:hover :global(.cv) { filter: brightness(1.08); }
+  .pick:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
+  .p-title { display: flex; align-items: baseline; gap: 8px; min-width: 0; margin-top: 9px; font: 700 14.5px/1.3 var(--font-ui); }
   .p-title span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .p-meta { font: 500 12.5px/1.3 var(--font-ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .p-why { min-height: 16px; font-size: 12px; line-height: 1.35; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  @media (max-width: 599px) { .pager { display: none; } .cards { grid-auto-columns: 132px; gap: 14px; } }
+  .p-meta { color: var(--ink-3); font: 400 13px/1.3 var(--font-ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .p-why { min-height: 16px; font-size: 12px; line-height: 1.35; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  @media (max-width: 599px) { .cards.ranked { grid-auto-columns: 170px; } .pick.ranked { padding-left: 38px; } .rank { top: 184px; font-size: 104px; } }
   .p-why.have { color: var(--ok); }
 </style>

@@ -23,7 +23,7 @@ describe("Michi's status", () => {
   });
 
   it("says what went wrong, and what happens next", () => {
-    expect(status({ sentAt: now, trouble: "Michi didn’t answer.", nextAt: now + 240_000 })).toEqual({ state: "warn", text: "Michi didn’t answer. Telly tries again at 16:09." });
-    expect(status({ trouble: "Michi is an older version. Update it.", refused: true })).toEqual({ state: "bad", text: "Michi is an older version. Update it. Telly waits until you change that or press Send now." });
+    expect(status({ sentAt: now, trouble: "Michi didn’t answer.", nextAt: now + 240_000 })).toEqual({ state: "warn", text: "Michi didn’t answer. The next attempt is at 16:09." });
+    expect(status({ trouble: "Michi is an older version. Update it.", refused: true })).toEqual({ state: "bad", text: "Michi is an older version. Update it. Sending is paused until this is corrected." });
   });
 });

@@ -371,13 +371,13 @@
     try {
       if (onPhone) {
         const { withClip, app } = await addPhoneCard(playing, line, f);
-        toast({ key: "card", state: "done", title: `Added ${f.term.expression} to ${app}`, text: withClip ? line.text : `${line.text} (no picture or audio: this Telly was built without FFmpegKit)` });
+        toast({ key: "card", state: "done", title: `Added ${f.term.expression} to ${app}`, text: withClip ? line.text : `${line.text} (without picture and audio)` });
       } else {
         const { withClip } = await addWordCard(playing, line, f);
-        toast({ key: "card", state: "done", title: `Added ${f.term.expression} to Anki`, text: withClip ? line.text : `${line.text} (no picture or audio: ffmpeg couldn’t cut the clip)` });
+        toast({ key: "card", state: "done", title: `Added ${f.term.expression} to Anki`, text: withClip ? line.text : `${line.text} (without picture and audio)` });
       }
     } catch (err) {
-      toast({ key: "card", state: "failed", title: "The card wasn’t added", text: errorText(err) });
+      toast({ key: "card", state: "failed", title: "Could not add the card", text: errorText(err) });
     }
   }
 
@@ -586,9 +586,9 @@
       // A show kept with one filter, from before they could be chained, starts with that one.
       const kept = settings[`player.filters.${v.show.id}`];
       chain = arrange(Array.isArray(kept) ? kept : [settings[`player.filter.${v.show.id}`]]);
-      await setWindowTitle(v.movie ? `${v.show.title} — Telly` : `${v.show.title} · Episode ${v.episode.number} — Telly`);
+      await setWindowTitle(v.movie ? `${v.show.title} — Telly` : `${v.show.title}, Episode ${v.episode.number} — Telly`);
       if (v.episode.mediaState !== "ready") {
-        error = v.episode.mediaState === "failed" ? `This episode couldn’t be converted: ${v.episode.mediaError}` : "This episode isn’t ready to play yet.";
+        error = v.episode.mediaState === "failed" ? `The episode could not be converted: ${v.episode.mediaError}` : "The episode is not ready.";
       } else if (holdPlay) {
         openRecap(true);
       } else if (back) {
@@ -679,7 +679,7 @@
     playedSinceLoad += d;
     if (playedSinceLoad <= 3) return;
     const frames = v.getVideoPlaybackQuality?.().totalVideoFrames;
-    if (!v.videoWidth || frames === 0) videoError = "The picture isn’t playing on this computer. Telly can convert the episode to a video it plays.";
+    if (!v.videoWidth || frames === 0) videoError = "This video format is not supported. The episode can be converted.";
   }
 
   // ---- the frame loop: subtitles and the lines that played -------------------
@@ -717,7 +717,7 @@
       if (after && !after.preview) {
         // A scene after the credits is part of the episode: only the ending is skipped.
         seekTo(after.at);
-        flash("Skipped the ending: there’s a scene after the credits", 5000);
+        flash("Ending skipped, a scene follows", 5000);
       } else {
         // Skipped: it doesn't play on behind the card.
         video.pause();
@@ -772,7 +772,7 @@
       ja: true,
       action:
         ev.state === "failed" && ev.jobId
-          ? { label: "Retry", run: () => call("retryCard", { job: ev.jobId }).catch((e) => toast({ key, state: "failed", title: "Couldn’t retry the card", text: errorText(e) })) }
+          ? { label: "Retry", run: () => call("retryCard", { job: ev.jobId }).catch((e) => toast({ key, state: "failed", title: "Could not retry the card", text: errorText(e) })) }
           : undefined,
     }, ev.state === "done" ? 3000 : undefined);
   }
@@ -929,7 +929,7 @@
       view.next = v.next;
       changed();
     } catch (e) {
-      toast({ key: "audio", state: "failed", title: "Couldn’t change audio", text: errorText(e) });
+      toast({ key: "audio", state: "failed", title: "Could not change the audio track", text: errorText(e) });
     }
   }
 
@@ -963,7 +963,7 @@
 
   /** Tab down: the rip's English subtitles show until it's let go. */
   function holdTranslation() {
-    if (translation === null) flash("Reading the rip’s English subtitles…");
+    if (translation === null) flash("Reading the English subtitles…");
     else if (!translation.length) flash("This rip has no English text subtitles");
     else showTranslation = true;
   }
@@ -1045,9 +1045,9 @@
       // A nudge was made for the old file's lines: the new file comes without it.
       nudge = v.episode.subsNudgeMs;
       const how =v.episode.subsScore === null ? "as it is" : `${Math.round(v.episode.subsScore * 100)}%`;
-      toast({ key: "resync", state: "done", title: "Subtitles changed", text: `${name} · ${how}` });
+      toast({ key: "resync", state: "done", title: "Subtitles changed", text: `${name}, ${how}` });
     } catch (e) {
-      toast({ key: "resync", state: "failed", title: "Couldn’t use that file", text: errorText(e) });
+      toast({ key: "resync", state: "failed", title: "The file could not be used", text: errorText(e) });
     }
   }
 
@@ -1058,7 +1058,7 @@
     try {
       await call("mineLine", { id: view.episode.id, start: l.start, end: l.end, text: l.text });
     } catch (e) {
-      toast({ key: "mineline", state: "failed", title: "Couldn’t add the line", text: errorText(e) });
+      toast({ key: "mineline", state: "failed", title: "Could not add the line", text: errorText(e) });
     }
   }
 
@@ -1123,7 +1123,7 @@
     let renderer = createRenderer(canvas);
     if (!renderer) {
       filterShown = false;
-      flash("Picture filters need WebGL 2, which isn’t working here", 6000);
+      flash("Filters need WebGL 2, which is not available", 6000);
       return;
     }
     const box = canvas.parentElement as HTMLElement;
@@ -1145,7 +1145,7 @@
         // Until another chain is picked.
         broken = chain;
         filterShown = false;
-        flash(`This filter can’t be drawn here: ${errorText(e)}`, 8000);
+        flash(`The filter could not be applied: ${errorText(e)}`, 8000);
         return;
       }
       // Paused, no new frame comes to try again on.
@@ -1289,9 +1289,9 @@
 
   /** The buttons above the question box: what each asks about the line explained. */
   const MORE: { kind: string; label: string; title: string }[] = [
-    { kind: "gist", label: "Gist", title: "Just the important part, in a sentence or two" },
-    { kind: "breakdown", label: "Break it down", title: "Every word, particle and ending in order, back to its dictionary form" },
-    { kind: "nuance", label: "Nuance", title: "Why it’s put that way: tone, politeness, culture" },
+    { kind: "gist", label: "Gist", title: "One or two sentences" },
+    { kind: "breakdown", label: "Break it down", title: "Every word, particle and ending" },
+    { kind: "nuance", label: "Nuance", title: "Tone, politeness and culture" },
   ];
 
   /** Asks one of the buttons’ questions about the line explained; an answer kept for the line comes straight back. */
@@ -1808,18 +1808,18 @@
       await call("retryMedia", { id: episode.id, force: true });
       leave(`/show?id=${show.id}`);
     } catch (e) {
-      toast({ key: "convert", state: "failed", title: "Couldn’t convert the episode", text: errorText(e) });
+      toast({ key: "convert", state: "failed", title: "Could not convert the episode", text: errorText(e) });
     }
   }
 
   async function leave(to = "/") {
-    // The phone's Library has every show it has: there's no show page to go back to.
-    if (onPhone) to = "/phone";
     stopWaiting();
     await close();
     if (app.compact) await leaveCompact(false).catch(() => {});
     if (app.fullscreen) await toggleFull();
-    goto(to);
+    // Android's Back must not lead to the player again: the page it was opened from takes its place.
+    if (onPhone && history.length > 1) history.back();
+    else goto(to, { replaceState: onPhone });
   }
 
   // ---- keys and the idle chrome ----------------------------------------------------
@@ -2076,8 +2076,8 @@
     // A file of yours beside the rip and machine-made subtitles have no sync
     // score; the machine-made ones' file is who made them.
     if (e.subsState === "synced" && e.subsScore === null) return ownFile(e.subsDetail) ? "Your subtitle file, as it is" : `Subtitles made by ${e.subsFile}`;
-    if (e.subsState === "synced") return `Subtitles synced · ${Math.round((e.subsScore ?? 0) * 100)}%`;
-    if (e.subsState === "check") return `Subtitle timing unsure · ${Math.round((e.subsScore ?? 0) * 100)}%`;
+    if (e.subsState === "synced") return `Subtitles synced, ${Math.round((e.subsScore ?? 0) * 100)}%`;
+    if (e.subsState === "check") return `Subtitle timing uncertain, ${Math.round((e.subsScore ?? 0) * 100)}%`;
     if (e.subsState === "pending" || e.subsState === "working") return "Finding subtitles…";
     return e.subsDetail || "No subtitles";
   });
@@ -2126,7 +2126,7 @@
           onerror={() => {
             if (k !== showing) return void (ahead = null);
             // Android's WebView can send an error and then play: there, only an error still there a moment later counts.
-            const say = () => (videoError = video?.error?.message || "The video couldn’t play.");
+            const say = () => (videoError = video?.error?.message || "The video could not be played.");
             if (onPhone) setTimeout(() => video?.error && video.readyState < 2 && say(), 1500);
             else say();
           }}
@@ -2158,25 +2158,25 @@
     {/each}
   </div>
 
-  {#if pausedByHover}<span class="paused-note">Paused for reading · Move back to the picture to continue</span>{/if}
+  {#if pausedByHover}<span class="paused-note">Paused</span>{/if}
   {#if note}<span class="flash">{note}</span>{/if}
   {#if inOpening && view?.opening && !recap && !ended}
-    <button type="button" class="skip" class:aside={transcript || filterPanel || !!explaining} onclick={() => view?.opening && seekTo(view.opening.end)}>Skip opening</button>
+    <button type="button" class="skip" class:aside={transcript || filterPanel || !!explaining} onclick={() => view?.opening && seekTo(view.opening.end)}>Skip Opening</button>
   {:else if inEnding && view?.ending && !recap && !ended}
-    <button type="button" class="skip" class:aside={transcript || filterPanel || !!explaining} onclick={skipOutro} title={after ? (after.preview ? "The next episode’s preview comes after the credits" : "This episode has a scene after the credits") : undefined}>
+    <button type="button" class="skip" class:aside={transcript || filterPanel || !!explaining} onclick={skipOutro} title={after ? (after.preview ? "A preview follows the credits" : "A scene follows the credits") : undefined}>
       {after ? (after.preview ? "Skip to the preview" : "Skip to the scene after the credits") : "Skip outro"}
     </button>
   {/if}
 
   <div class="ptop">
-    <button type="button" class="pbtn" aria-label="Back to library" title="Back to library" onclick={() => leave("/")}><Icon name="back" /></button>
+    <button type="button" class="pbtn" aria-label="Back" title="Back" onclick={() => leave("/")}><Icon name="back" /></button>
     {#if view}
       <span class="ptitle"><b title={view.show.title}>{view.show.title}</b>{#if !view.movie}<span>Episode {view.episode.number} of {view.count}</span>{/if}</span>
       <span class="grow"></span>
       <span class="subnote wide" title={view.episode.subsFile}>
         {#if view.episode.subsState === "synced"}<Icon name="check" />{/if}{syncNote}{#if nudge !== 0} · {nudge > 0 ? "+" : ""}{(nudge / 1000).toFixed(1)} s{/if}
       </span>
-      <button type="button" class="pbtn txt wide" onclick={() => leave(`/show?id=${view?.show.id}`)}>Show episodes</button>
+      <button type="button" class="pbtn txt wide" onclick={() => leave(`/show?id=${view?.show.id}`)}>Show Episodes</button>
     {/if}
   </div>
 
@@ -2185,7 +2185,7 @@
       <p>{error || videoError}</p>
       <div class="end-actions">
         {#if videoError && view}
-          <button type="button" class="btn" onclick={convert}>Convert this episode</button>
+          <button type="button" class="btn" onclick={convert}>Convert Episode</button>
         {/if}
         <button type="button" class="btn quiet" onclick={() => leave(view ? `/show?id=${view.show.id}` : "/")}>Back</button>
       </div>
@@ -2232,7 +2232,7 @@
       <button type="button" class="pbtn wide" class:on={transcript} aria-label="Transcript" title="Transcript (T)" onclick={() => (transcript = !transcript)}><Icon name="transcript" /></button>
       <button type="button" class="pbtn txt wide" class:on={!!explaining} title="Explain the line with {asked} (E)" onclick={() => explainLine()}>Explain</button>
       {#if canRecap}
-        <button type="button" class="pbtn txt wide" title="Previously on (P)" onclick={() => openRecap()}>Recap</button>
+        <button type="button" class="pbtn txt wide" title="Recap (P)" onclick={() => openRecap()}>Recap</button>
       {/if}
       <button type="button" class="pbtn txt wide" class:on={filterPanel} aria-expanded={filterPanel} title="Filters (V)" onclick={() => (filterPanel = !filterPanel)}>Filters</button>
       {#if view && view.audio.length > 1}
@@ -2240,7 +2240,7 @@
           <button type="button" class="pbtn txt" class:on={audioMenu} aria-haspopup="menu" aria-expanded={audioMenu} title="Choose the audio track" onclick={() => { audioMenu = !audioMenu; subMenu = false; }}>Audio ▾</button>
           {#if audioMenu}
             <div class="submenu" role="menu">
-              <span class="sm-h">Audio track for this show</span>
+              <span class="sm-h">Audio track</span>
               {#each view.audio as name, i (i)}
                 <button type="button" class="sm-file" class:on={i === view.audioTrack} role="menuitemradio" aria-checked={i === view.audioTrack} onclick={() => useAudio(i)}><span>{name}</span></button>
               {/each}
@@ -2262,19 +2262,19 @@
               <button type="button" disabled={subLift <= 0} onclick={() => liftSubs(-1)}>Lower</button>
               <button type="button" disabled={subLift >= SUB_LIFTS[SUB_LIFTS.length - 1]} onclick={() => liftSubs(1)}>Higher</button>
             </div>
-            <span class="sm-h">Nudge every line by 0.1 seconds (Z and X)</span>
+            <span class="sm-h">Shift all lines by 0.1 s (Z and X)</span>
             <div class="sm-row">
               <button type="button" onclick={() => setNudge(nudge - 100)}>Earlier</button>
               <button type="button" onclick={() => setNudge(0)}>Reset</button>
               <button type="button" onclick={() => setNudge(nudge + 100)}>Later</button>
             </div>
-            <span class="sm-h">Move the lines from here on by half a second</span>
+            <span class="sm-h">Shift following lines by 0.5 s</span>
             <div class="sm-row">
               <button type="button" onclick={() => lateFromHere(-500)}>Earlier</button>
               <button type="button" onclick={() => lateFromHere(500)}>Later</button>
             </div>
             {#if view.tried.length}
-              <span class="sm-h">Try another file</span>
+              <span class="sm-h">Try Another File</span>
               {#each view.tried as f (f.path)}
                 <button type="button" class="sm-file" class:on={f.name === view.episode.subsFile} title={f.name} onclick={() => useFile(f.path, f.name)} disabled={!!f.error}>
                   <span>{f.name}</span><small>{f.error ? "unreadable" : f.beside ? "as it is" : `${Math.round(f.score * 100)}%`}</small>
@@ -2323,7 +2323,7 @@
             <button type="button" class="tx-ex" title="Explain this line" onclick={() => explainLine(lines.indexOf(l))}>Explain</button>
           </li>
         {:else}
-          <li class="tx-empty">No subtitles for this episode yet.</li>
+          <li class="tx-empty">No subtitles.</li>
         {/each}
       </ol>
     </aside>
@@ -2331,7 +2331,7 @@
 
   {#if explaining && view}
     <aside class="tx ex" aria-label="Explain this line" data-pad-scope>
-      <div class="tx-head"><b>Explain line</b><button type="button" class="ex-close" title="Close (E)" onclick={() => closeExplain()}>Close</button></div>
+      <div class="tx-head"><b>Explain Line</b><button type="button" class="ex-close" title="Close (E)" onclick={() => closeExplain()}>Close</button></div>
       <div class="ex-body scroll" bind:this={exBody}>
         {#if lines[explaining.index]}<p class="ex-line" lang="ja" onpointerenter={hoverText}>{@html lineHtml(lines[explaining.index])}</p>{/if}
         {#if explaining.error}
@@ -2370,7 +2370,7 @@
           <button type="submit" disabled={!question.trim() || thread.some((item) => !item.done)}>Ask</button>
         </form>
       {/if}
-      <div class="ex-foot">{answerer?.openrouter ? "Answered by gpt-oss, through OpenRouter" : explaining.openrouter ? "Answered by gpt-oss, through OpenRouter, as Claude Code couldn’t" : "Answered by Claude, through Claude Code"}</div>
+      <div class="ex-foot">{answerer?.openrouter ? "gpt-oss on OpenRouter" : explaining.openrouter ? "gpt-oss on OpenRouter" : "Claude"}</div>
     </aside>
   {/if}
 
@@ -2379,7 +2379,7 @@
   {#if recap && view && !montage}
     <div class="endov recapov">
       <div class="end-card recap-card" data-pad-scope>
-        <span class="small">Previously on</span>
+        <span class="small">Recap</span>
         <h3>{recap.data?.season ?? view.show.title}</h3>
         {#if recap.state === "writing"}
           <p class="recap-text wait">{asked} is writing the recap…</p>
@@ -2405,13 +2405,13 @@
         {/if}
         <div class="end-actions">
           {#if recap.state === "ready" && !recap.full && recap.data?.arcs?.length}
-            <button type="button" class="btn quiet" onclick={() => recap && (recap.full = true)}>Show story so far</button>
+            <button type="button" class="btn quiet" onclick={() => recap && (recap.full = true)}>Show Full Story</button>
           {/if}
           {#if canMontage}
-            <button type="button" class="btn quiet" title="Watch the moments (P)" onclick={startMontage}>Watch the moments</button>
+            <button type="button" class="btn quiet" title="Watch Scenes (P)" onclick={startMontage}>Watch Scenes</button>
           {/if}
           {#if recap.state === "error"}
-            <button type="button" class="btn quiet" onclick={retryRecap}>Try again</button>
+            <button type="button" class="btn quiet" onclick={retryRecap}>Try Again</button>
           {/if}
           <button type="button" class="btn" data-pad-first title="{startLabel} (Enter)" onclick={() => closeRecap(true)}><Icon name="play" /><span>{startLabel}</span></button>
         </div>
@@ -2430,7 +2430,7 @@
         {/each}
       </div>
       <div class="montage-top">
-        <span class="montage-label">Previously on {recap?.data?.season ?? view.show.title}{view.movie && !recap?.data?.season ? "" : ` · Episode ${moments[montage.i].number}`} · {montage.i + 1} of {moments.length}</span>
+        <span class="montage-label">Recap: {recap?.data?.season ?? view.show.title}{view.movie && !recap?.data?.season ? "" : `, Episode ${moments[montage.i].number}`}, {montage.i + 1} of {moments.length}</span>
         {#if moments[montage.i].caption}<p class="montage-caption" lang={recapLang} aria-live="polite">{moments[montage.i].caption}</p>{/if}
       </div>
       <div class="subs montage-subs" style:--sub-size={subFont}>
@@ -2439,12 +2439,12 @@
         {/each}
       </div>
       <div class="montage-title" class:gone={!montage.intro} aria-hidden={!montage.intro}>
-        <span class="kicker">Previously on</span>
+        <span class="kicker">Recap</span>
         <h2>{recap?.data?.season ?? view.show.title}</h2>
         <span class="rule"></span>
       </div>
       <div class="montage-actions">
-        <button type="button" class="pbtn txt" title="Read the recap (P)" onclick={() => endMontage(false)}>Read recap</button>
+        <button type="button" class="pbtn txt" title="Read Recap (P)" onclick={() => endMontage(false)}>Read Recap</button>
         <button type="button" class="pbtn txt" title="{startLabel} (Enter)" onclick={() => endMontage(true)}>{startLabel}</button>
       </div>
     </div>

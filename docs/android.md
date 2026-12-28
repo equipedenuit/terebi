@@ -32,9 +32,11 @@ keyPassword=…
 
 Without that file it comes out unsigned (`app-universal-release-unsigned.apk`), and you sign it with `apksigner` from the SDK's build-tools before installing it.
 
-## Releases and updates
+## The PC's address
 
-Publishing a release builds the APK on GitHub Actions (`.github/workflows/release.yml`) and attaches it as `Telly_<version>_android.apk`, signed with the key in the repository secrets `ANDROID_KEYSTORE` (the `.jks` file, base64), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`. That has to be the key every Telly on a phone was signed with: Android installs an update only over an app signed with the same key. The phone finds the APK on the newest release that has one (`update.rs`) and hands it to Android's installer (`installApk` in `TellyPlugin.kt`).
+`TELLY_PC=<Tailscale address>:8775` in the build's environment is the first address the app tries. Without it, the PC is looked for on the local network, or its address is typed once.
+
+This fork's application ID is `com.telly.player.fork`, so it is installed beside the official app. It does not look for updates.
 
 ## Clips on cards: FFmpegKit
 
@@ -46,7 +48,8 @@ FFmpegKitNext publishes no packages, so `.github/workflows/ffmpegkit.yml` builds
 
 ## What's different on the phone
 
-- The backend starts only what the phone does: copying episodes from the PC (`phone.rs`) and line search. Nothing is converted, synced, downloaded or premined there.
+- The backend starts only what the phone does: copying episodes from the PC (`phone.rs`) and line search. Nothing is converted, synced, downloaded or premined there: the pages ask the PC (`pc_call` in `phone.rs`).
+- `GettingService.kt` keeps Telly running with the screen off while episodes come from the PC.
 - FireRedVAD (subtitle sync), the single-instance plugin and Hachidori's windows are left out of the Android build.
 - `TellyPlugin.kt` is what the pages ask of Android: the player's whole screen, FFmpegKit, and the cards AnkiDroid (or kuma3, its fork) is asked to add (`AnkiApp.kt`).
 - On a device with a second screen, `SecondScreen.kt` shows Telly's page `/second` there in a `Presentation` while the activity is started. That page is in a plain WebView whose requests are answered by the main WebView's client, so it has Telly's pages, fonts and covers but can't call the backend: the pages on the main screen say what it shows and are told what's touched (`src/lib/second.svelte.ts`). Its window doesn't take the focus while the main screen has it, so a touch there leaves the controller with the main screen; while the main screen hasn't (a screen just plugged in takes the focus for its own launcher), it takes the keys and hands them on.
@@ -55,4 +58,4 @@ FFmpegKitNext publishes no packages, so `.github/workflows/ffmpegkit.yml` builds
 
 ## Trying it against a PC
 
-`npm run devserver -- <data dir>` runs Telly's backend as the PC would: turn on Settings → Your phone (`setPhoneSharing`), and an emulator reaches it at `10.0.2.2:8775`.
+`npm run devserver -- <data dir>` runs Telly's backend as the PC does, on port 8785, so that it works beside an open Telly. Build the app with `TELLY_PC=<Tailscale address of the PC>:8785` and open it in an emulator.

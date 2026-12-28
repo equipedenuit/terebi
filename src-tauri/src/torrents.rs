@@ -198,7 +198,7 @@ fn run<T: Send + 'static>(work: impl Future<Output = T> + Send + 'static) -> Res
     runtime().spawn(async move {
         let _ = tx.send(work.await);
     });
-    rx.recv().map_err(|_| anyhow!("Telly’s downloader stopped"))
+    rx.recv().map_err(|_| anyhow!("Downloads stopped"))
 }
 
 /// A path as Telly compares them: forward slashes, no slash at the end, and
@@ -389,7 +389,7 @@ fn no_room(backend: &Backend, folder: &str, needed: u64, others: &[(String, u64)
     if needed.saturating_add(keep).saturating_add(queued) <= free {
         return None;
     }
-    let mut why = format!("There isn’t room for this on {}: it needs {} and {} is free", drive.display(), size_text(needed), size_text(free));
+    let mut why = format!("Not enough space on {}: {} needed, {} free", drive.display(), size_text(needed), size_text(free));
     if queued > 0 {
         why.push_str(&format!(", {} of which your other downloads still need", size_text(queued)));
     }
@@ -401,14 +401,14 @@ fn no_room(backend: &Backend, folder: &str, needed: u64, others: &[(String, u64)
 
 /// The client, started on first use with what it was downloading when Telly closed.
 fn session(backend: &Backend) -> Result<Arc<Session>> {
-    let mut slot = backend.downloads.session.lock().map_err(|_| anyhow!("Telly’s downloader stopped"))?;
+    let mut slot = backend.downloads.session.lock().map_err(|_| anyhow!("Downloads stopped"))?;
     // The connection it downloads through isn't up: it doesn't run until it is.
     if let Some(connection) = waiting_for(backend) {
         if let Some(running) = slot.take() {
             let _ = run(async move { running.stop().await });
             backend.downloads.halted();
         }
-        return Err(anyhow!("Downloads are waiting for {connection} to connect: Settings → Library and downloads has Telly download only through it."));
+        return Err(anyhow!("Downloads are waiting for the connection {connection}."));
     }
     if let Some(session) = slot.as_ref() {
         return Ok(session.clone());
@@ -433,7 +433,7 @@ fn session(backend: &Backend) -> Result<Arc<Session>> {
         ..Default::default()
     };
     let folder = downloads_folder(backend);
-    let session = run(Session::new_with_opts(folder, options))?.context("Telly’s downloader didn’t start")?;
+    let session = run(Session::new_with_opts(folder, options))?.context("Downloads could not start")?;
     *slot = Some(session.clone());
     Ok(session)
 }
@@ -453,8 +453,8 @@ fn torrent_bytes(backend: &Backend, url: &str) -> Result<Vec<u8>> {
 
 /// The files a .torrent holds, each as its path below the release's folder ("Season 1/01.mkv").
 fn files_in(torrent: &[u8]) -> Result<Vec<String>> {
-    let meta = librqbit::torrent_from_bytes(torrent).map_err(|e| anyhow!("That .torrent file can’t be read ({e:?})"))?;
-    let info = meta.info.data.validate().map_err(|e| anyhow!("That .torrent file can’t be read ({e:?})"))?;
+    let meta = librqbit::torrent_from_bytes(torrent).map_err(|e| anyhow!("The .torrent file could not be read ({e:?})"))?;
+    let info = meta.info.data.validate().map_err(|e| anyhow!("The .torrent file could not be read ({e:?})"))?;
     Ok(info.iter_file_details().filter(|f| !f.attrs().padding).map(|f| f.filename.to_vec().join("/")).collect())
 }
 
@@ -526,7 +526,7 @@ fn others_in(backend: &Backend, session: &Session, folder: &str, id: Option<usiz
 
 /// What Processing says of a magnet link nobody answered for.
 fn found_none(e: anyhow::Error) -> String {
-    format!("Its files couldn’t be found ({e:#})")
+    format!("No files found ({e:#})")
 }
 
 /// What Telly says rather than download over `file`.
@@ -577,7 +577,7 @@ fn destination(backend: &Backend, title: &str, files: Option<&[String]>, show: O
     let shows = backend.db.shows()?;
     let whole = files.is_some_and(several_parts);
     let show = match show {
-        Some(id) => Some(shows.iter().find(|s| s.id == id).ok_or_else(|| anyhow!("That show isn’t in Telly any more"))?),
+        Some(id) => Some(shows.iter().find(|s| s.id == id).ok_or_else(|| anyhow!("The show is no longer in the library"))?),
         // A release of several parts isn't more of the one you have.
         None if whole => None,
         None => anilist.and_then(|id| shows.iter().find(|s| s.anilist_id == Some(id))),
@@ -641,7 +641,7 @@ pub fn plan(backend: &Backend, title: &str, torrent: &str, show: Option<i64>, an
 /// .torrent file's address. Returns the folder.
 pub fn add(backend: &Arc<Backend>, magnet: &str, torrent: &str, title: &str, show: Option<i64>, anilist: Option<i64>, library: Option<usize>) -> Result<String> {
     if !magnet.starts_with("magnet:") {
-        return Err(anyhow!("That isn’t a magnet link"));
+        return Err(anyhow!("Not a magnet link"));
     }
     // Without its .torrent file, the release's list of files comes later, from the people sharing it.
     let fetched = torrent_bytes(backend, torrent);
@@ -663,7 +663,7 @@ pub fn add(backend: &Arc<Backend>, magnet: &str, torrent: &str, title: &str, sho
             return Err(anyhow!("{why}"));
         }
     }
-    std::fs::create_dir_all(&folder).with_context(|| format!("Telly couldn’t make the folder {folder}"))?;
+    std::fs::create_dir_all(&folder).with_context(|| format!("Could not create the folder {folder}"))?;
     if to.sorted {
         library::make_room(backend, &folder)?;
     }
@@ -677,10 +677,10 @@ pub fn add(backend: &Arc<Backend>, magnet: &str, torrent: &str, title: &str, sho
             let options = options(false);
             let client = session.clone();
             let added = run(async move { client.add_torrent(AddTorrent::from_bytes(bytes), Some(options)).await.map(|r| matches!(r, AddTorrentResponse::Added(..))) })
-                .and_then(|added| added.context("Telly couldn’t start the download"));
+                .and_then(|added| added.context("Could not start the download"));
             let failed = match added {
                 Ok(true) => None,
-                Ok(false) => Some(anyhow!("Telly is downloading this one already")),
+                Ok(false) => Some(anyhow!("Already downloading")),
                 Err(e) => Some(e),
             };
             if let Some(e) = failed {
@@ -696,7 +696,7 @@ pub fn add(backend: &Arc<Backend>, magnet: &str, torrent: &str, title: &str, sho
         Err(_) => {
             let hash = magnet_hash(magnet).ok_or_else(|| anyhow!("That magnet link has no info hash"))?;
             let finding = Finding { hash: hash.clone(), name: title.to_string(), folder: folder.clone(), error: None };
-            let mut waiting = backend.downloads.finding.lock().map_err(|_| anyhow!("Telly’s downloader stopped"))?;
+            let mut waiting = backend.downloads.finding.lock().map_err(|_| anyhow!("Downloads stopped"))?;
             // Asked for again after nobody answered: the one that failed gives way.
             waiting.retain(|f| f.hash != hash);
             waiting.push(finding);
@@ -744,7 +744,7 @@ pub fn add(backend: &Arc<Backend>, magnet: &str, torrent: &str, title: &str, sho
 /// Pauses a download, or carries on with one.
 pub fn pause(backend: &Backend, id: usize, paused: bool) -> Result<()> {
     let session = session(backend)?;
-    let handle = session.get(id.into()).ok_or_else(|| anyhow!("That download isn’t there any more"))?;
+    let handle = session.get(id.into()).ok_or_else(|| anyhow!("The download no longer exists"))?;
     run(async move { if paused { session.pause(&handle).await } else { session.unpause(&handle).await } })??;
     backend.downloads.poke();
     Ok(())
@@ -1150,7 +1150,7 @@ mod tests {
         let (_, free) = drive_of(Path::new(&folder)).expect("the drive the temp folder is on");
         backend.db.set_setting("downloads.keepFree", &json!(0)).unwrap();
         assert_eq!(no_room(&backend, &folder, free / 2, &[]), None);
-        assert!(no_room(&backend, &folder, free.saturating_add(1 << 30), &[]).unwrap().starts_with("There isn’t room for this on "));
+        assert!(no_room(&backend, &folder, free.saturating_add(1 << 30), &[]).unwrap().starts_with("Not enough space on "));
         // What the other downloads on the drive still need counts, and so does what Settings keeps free.
         let others = [(dir.join("Other").to_string_lossy().into_owned(), free)];
         assert!(no_room(&backend, &folder, free / 2, &others).unwrap().contains("your other downloads still need"));

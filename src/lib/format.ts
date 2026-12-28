@@ -30,7 +30,7 @@ export function plural(n: number, one: string, many = one + "s"): string {
 /** The two lines under a show’s title: what’s next, and a detail. */
 export function statusOf(s: ShowCard): { text: string; sub: string; ok?: boolean } {
   const n = s.next;
-  if (s.status === "finished") return { text: "Finished", sub: `${s.movie ? "Movie" : plural(s.episodes, "episode")} · ${plural(s.cards, "card")}`, ok: true };
+  if (s.status === "finished") return { text: "Finished", sub: `${s.movie ? "Movie" : plural(s.episodes, "episode")}, ${plural(s.cards, "card")}`, ok: true };
   if (!n) return { text: "No episodes", sub: "" };
   if (n.resume) {
     const left = Math.max(1, Math.round((n.duration - n.position) / 60));
@@ -47,9 +47,9 @@ export function statusOf(s: ShowCard): { text: string; sub: string; ok?: boolean
 function gettingSub(s: ShowCard): string {
   const n = s.next;
   if (!n) return "";
-  const getting = s.movie ? "Getting ready" : `Getting Episode ${n.number} ready`;
-  if (n.mediaState === "working") return `${getting} · ${Math.round(n.mediaProgress * 100)}%`;
-  if (n.mediaState === "failed") return s.movie ? "Couldn’t be converted" : `Episode ${n.number} couldn’t be converted`;
+  const getting = s.movie ? "Preparing" : `Preparing Episode ${n.number}`;
+  if (n.mediaState === "working") return `${getting}, ${Math.round(n.mediaProgress * 100)}%`;
+  if (n.mediaState === "failed") return s.movie ? "Could not be converted" : `Could not convert Episode ${n.number}`;
   return getting;
 }
 
@@ -58,56 +58,17 @@ export function ownFile(detail: string): boolean {
   return detail.startsWith("beside the rip");
 }
 
-/** `file` is who made machine-made subtitles; `maker` is who would make them now. */
-export function subsLabel(state: string, score: number | null, file: string, detail: string, maker: string): { text: string; tone: "ok" | "warn" | "wait" | "bad" | "" } {
-  switch (state) {
-    case "synced":
-      if (score !== null) return { text: `Synced · ${Math.round(score * 100)}%`, tone: "ok" };
-      return ownFile(detail) ? { text: "Your file", tone: "ok" } : { text: `Made by ${file}`, tone: "ok" };
-    case "check":
-      return { text: `Timing unsure · ${Math.round((score ?? 0) * 100)}%`, tone: "warn" };
-    case "working":
-      return { text: "Syncing…", tone: "wait" };
-    case "pending":
-      return { text: "Waiting", tone: "wait" };
-    case "none":
-      return { text: "None found", tone: "bad" };
-    case "nokey":
-      return { text: "Needs a Jimaku key", tone: "bad" };
-    case "listen":
-      return { text: `Waiting for ${maker}`, tone: "wait" };
-    case "failed":
-      return { text: "Failed", tone: "bad" };
-    default:
-      return { text: state, tone: "" };
-  }
-}
-
-export function mediaLabel(state: string, plan: string, progress: number): { text: string; tone: "ok" | "warn" | "wait" | "bad" | "" } {
-  switch (state) {
-    case "ready":
-      return { text: plan === "direct" ? "Plays as it is" : plan === "video" ? "Converted" : "Copied", tone: "ok" };
-    case "working":
-      return { text: `${plan === "video" ? "Converting" : "Copying"} · ${Math.round(progress * 100)}%`, tone: "wait" };
-    case "failed":
-      return { text: "Failed", tone: "bad" };
-    default:
-      return { text: "Waiting", tone: "wait" };
-  }
-}
-
 /** What a subtitle state means, for its tooltip. */
 export function subsHelp(state: string, detail: string, file: string, maker: string): string {
-  const what = [file, detail].filter(Boolean).join(" · ");
   switch (state) {
     case "synced":
-      return ownFile(detail) ? `Your subtitle file beside the rip, used as it is. ${file}` : detail.startsWith("Made by") ? detail : `Synced: the lines fit this video. ${file}`;
+      return ownFile(detail) ? `Subtitle file in the folder of the video: ${file}` : detail.startsWith("Made by") ? detail : `Synced: ${file}`;
     case "check":
-      return `Telly found subtitles but isn’t sure they’re in time with this video. Watch a little, and use Subtitles ▾ in the player if they’re off. ${file}`;
+      return `The timing may be off. It can be adjusted in the player. ${file}`;
     case "none":
-      return `${detail || "No subtitles found for this episode."} Make subtitles with ${maker} can make some.`;
+      return `${detail || "No subtitles found."} ${maker} can generate them.`;
     default:
-      return what;
+      return [file, detail].filter(Boolean).join(", ");
   }
 }
 

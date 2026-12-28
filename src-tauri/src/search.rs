@@ -924,7 +924,7 @@ fn scene_of(around: &[Kept], line: usize) -> Option<(f64, f64, Vec<&Kept>, usize
 
 /// The scene around a line of an episode, for the Library to play.
 pub fn scene(backend: &Backend, episode_id: i64, line: usize) -> Result<Value> {
-    let e = backend.db.episode(episode_id)?.ok_or_else(|| anyhow!("That episode isn’t in Telly any more"))?;
+    let e = backend.db.episode(episode_id)?.ok_or_else(|| anyhow!("The episode is no longer in the library"))?;
     let around = backend.lines.around(episode_id, line)?;
     let (start, end, lines, which) = scene_of(&around, line).ok_or_else(|| anyhow!("That line isn’t in the episode’s subtitles any more"))?;
     let nudge = e.subs_nudge_ms as f64 / 1000.0;
@@ -945,7 +945,7 @@ pub fn scene(backend: &Backend, episode_id: i64, line: usize) -> Result<Value> {
 /// One of the seek bar's pictures of an episode, cut from the sheet of them
 /// (made when the episode was got ready).
 pub fn picture(backend: &Backend, episode_id: i64, picture: usize) -> Result<Served> {
-    let e = backend.db.episode(episode_id)?.ok_or_else(|| anyhow!("That episode isn’t in Telly any more"))?;
+    let e = backend.db.episode(episode_id)?.ok_or_else(|| anyhow!("The episode is no longer in the library"))?;
     let sheet = std::fs::read(jobs::sheet_path(backend, e.show_id, e.id))?;
     let bytes = cut(&sheet, media::SHEET_COLUMNS as u32, media::sheet_rows(e.duration) as u32, picture)?;
     Ok(Served { bytes, mime: "image/jpeg", range: None })

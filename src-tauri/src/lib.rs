@@ -42,16 +42,16 @@ pub mod opus;
 pub mod own_hachidori;
 pub mod parts;
 pub mod phone;
+pub mod planned;
 pub mod premine;
 pub mod recommend;
 pub mod relay;
-#[cfg(target_os = "linux")]
-pub mod remote;
 pub mod relink;
 pub mod scan;
 pub mod search;
 pub mod series;
 pub mod stats;
+mod tailnet;
 pub mod subs;
 pub mod sync;
 pub mod tmdb;
@@ -356,8 +356,6 @@ pub fn run() {
             backend.start();
             #[cfg(target_os = "linux")]
             media_http::start(backend.clone());
-            #[cfg(target_os = "linux")]
-            remote::start(backend.clone());
             // The phone adds cards through AnkiDroid, not AnkiConnect.
             #[cfg(desktop)]
             backend.start_mining();

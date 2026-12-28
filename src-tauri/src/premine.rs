@@ -708,7 +708,7 @@ pub(crate) fn bracketed(text: &str, at: usize) -> bool {
 /// The words to premine in `shows`: one show, or an anime's seasons and
 /// movies in the order they came out, counted together.
 fn make_list(backend: &Backend, shows: &[Show], step: &dyn Fn(&str, f64)) -> Result<List> {
-    let first = shows.first().ok_or_else(|| anyhow!("That show isn’t in Telly any more"))?;
+    let first = shows.first().ok_or_else(|| anyhow!("The show is no longer in the library"))?;
     // Each episode with the show it's of.
     let mut episodes: Vec<(&Show, Episode)> = Vec::new();
     for show in shows {
@@ -1155,7 +1155,7 @@ fn make_cards(backend: &Backend, words: &[Word], deck: Option<String>, step: &dy
         None => {
             let episode = words.first().map(|w| w.episode_id).unwrap_or_default();
             let show = backend.db.episode(episode)?.and_then(|e| backend.db.show(e.show_id).ok().flatten());
-            premined_deck(backend, &show.ok_or_else(|| anyhow!("That show isn’t in Telly any more"))?)
+            premined_deck(backend, &show.ok_or_else(|| anyhow!("The show is no longer in the library"))?)
         }
     };
     let url = cards::anki_url(backend);
@@ -1227,7 +1227,7 @@ fn list_inputs(backend: &Backend, shows: &[Show]) -> String {
 /// already is kept while what it was made from stays the same. While another
 /// show's list or cards are being made, that's what's said; the page asks again.
 pub fn start_list(backend: &Arc<Backend>, show_id: i64) -> Result<Status> {
-    let show = backend.db.show(show_id)?.ok_or_else(|| anyhow!("That show isn’t in Telly any more"))?;
+    let show = backend.db.show(show_id)?.ok_or_else(|| anyhow!("The show is no longer in the library"))?;
     start(backend, vec![show], show_id, 0)
 }
 
@@ -1237,7 +1237,7 @@ pub fn start_list(backend: &Arc<Backend>, show_id: i64) -> Result<Status> {
 pub fn start_anime_list(backend: &Arc<Backend>, key: i64) -> Result<Status> {
     let shows = crate::series::shows_of(backend, key)?;
     if shows.is_empty() {
-        return Err(anyhow!("That anime isn’t in Telly any more"));
+        return Err(anyhow!("That anime is no longer in the library"));
     }
     start(backend, shows, 0, key)
 }

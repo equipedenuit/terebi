@@ -26,8 +26,8 @@ export function michiStatus(m: MichiState, now = Date.now(), locale?: string): {
   const last = m.sentAt ? `Last sent ${when(m.sentAt, now, locale)}.` : "";
   if (!m.on) return { state: "off", text: last ? `Off. ${last}` : "Off. Nothing is sent." };
   if (m.sending) return { state: "wait", text: "Sending to Michi…" };
-  if (m.trouble && m.refused) return { state: "bad", text: `${m.trouble} Telly waits until you change that or press Send now.` };
-  if (m.trouble) return { state: "warn", text: m.nextAt ? `${m.trouble} Telly tries again ${when(m.nextAt, now, locale)}.` : m.trouble };
+  if (m.trouble && m.refused) return { state: "bad", text: `${m.trouble} Sending is paused until this is corrected.` };
+  if (m.trouble) return { state: "warn", text: m.nextAt ? `${m.trouble} The next attempt is ${when(m.nextAt, now, locale)}.` : m.trouble };
   if (last) return { state: "ok", text: last };
   return { state: "off", text: "Nothing sent yet. It goes by itself." };
 }

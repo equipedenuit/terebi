@@ -3,7 +3,7 @@
   import { page } from "$app/state";
   import { onMount } from "svelte";
   import Cover from "$lib/Cover.svelte";
-  import Icon from "$lib/Icon.svelte";
+  import PageTop from "$lib/PageTop.svelte";
   import StatTiles from "$lib/StatTiles.svelte";
   import { callKept, errorText, kept, setWindowTitle, type ShowStats } from "$lib/api";
   import { app } from "$lib/state.svelte";
@@ -34,7 +34,7 @@
       .then((d) => {
         if (show !== id) return;
         data = d;
-        setWindowTitle(`${d.card.title} · Stats — Telly`);
+        setWindowTitle(`${d.card.title} — Telly`);
       })
       .catch((e) => {
         if (show === id) error = errorText(e);
@@ -71,7 +71,7 @@
         sub: done.length > 1 ? (done.length === 2 ? "Watched twice" : `Watched ${done.length} times`) : firstDay && lastDay ? `Over ${count(daysBetween(firstDay, lastDay) + 1, "day")}` : "",
       },
       { label: "Lines", parts: [{ n: num(lines), unit: "" }], sub: count(chars, "character") },
-      { label: "Cards mined", parts: [{ n: num(card.cards), unit: "" }], sub: hours >= 1 ? `About ${num(Math.round(card.cards / hours))} an hour` : "" },
+      { label: "Cards", parts: [{ n: num(card.cards), unit: "" }], sub: hours >= 1 ? `About ${num(Math.round(card.cards / hours))} per hour` : "" },
     ];
     if (card.wordsUses > 0) {
       tiles.push({ label: "Words known", parts: [{ n: String(Math.round((100 * card.wordsKnown) / card.wordsUses)), unit: "%" }], sub: `${num(card.wordsKnown)} of ${count(card.wordsUses, "word")}` });
@@ -80,14 +80,14 @@
     const meta = [
       card.movie ? "Movie" : count(card.episodes, "episode"),
       done.length > 1
-        ? `Finished ${dayName(new Date(done[0]), true)} · Rewatched ${dayName(new Date(done[done.length - 1]), true)}`
+        ? `Finished ${dayName(new Date(done[0]), true)}, rewatched ${dayName(new Date(done[done.length - 1]), true)}`
         : firstDay && !(done.length && new Date(done[0]) < firstDay)
           ? span(firstDay, done.length ? new Date(done[0]) : lastDay!)
           : done.length
             ? // Finished before anything of it was logged (marked watched, or watched before the log): when it was.
               `Finished ${dayName(new Date(done[0]), true)}`
             : "",
-    ].filter(Boolean).join(" · ");
+    ].filter(Boolean).join(", ");
 
     // Each episode: its cards, its share of known words, the time it played and the last day it did.
     const cardsBy = new Map<number, number>();
@@ -133,10 +133,10 @@
         timeBy.get(e.number) ? duration(timeBy.get(e.number)!) : "",
         count(cards[i], "card"),
         pcts[i] === null ? "" : `${pcts[i]}% known`,
-      ].filter(Boolean).join(" · "),
+      ].filter(Boolean).join(", "),
     }));
     const most = cards.indexOf(cmax);
-    const summary = cmax ? `Most cards: ${cmax}, Episode ${data.episodes[most].number}` : "No cards mined";
+    const summary = cmax ? `Most cards: ${cmax}, Episode ${data.episodes[most].number}` : "No cards";
 
     // When you watched: a row for each time through, split at each finish.
     const ends = done.map((at) => dayKey(new Date(at)));
@@ -166,12 +166,12 @@
           const watched = days.flatMap((d) => pass.days.get(d) ?? []);
           const n = new Set(watched).size;
           if (n) on++;
-          const what = n ? (weekly ? count(watched.length, "episode") : episodes([...new Set(watched)])) : "Nothing watched";
-          cells.push({ title: `${weekly ? `Week of ${dayName(addDays(a, i), true)}` : weekdayName(addDays(a, i))} · ${what}`, opacity: n ? shade(weekly ? watched.length : n, weekly) : 0 });
+          const what = n ? (weekly ? count(watched.length, "episode") : episodes([...new Set(watched)])) : "No viewing";
+          cells.push({ title: `${weekly ? `Week of ${dayName(addDays(a, i), true)}` : weekdayName(addDays(a, i))}, ${what}`, opacity: n ? shade(weekly ? watched.length : n, weekly) : 0 });
         }
         return {
-          label: all.length > 1 ? (k === 0 ? "First time" : k < done.length ? "Rewatch" : "Watching again") : "",
-          head: `On ${num(on)} of ${count(cells.length, weekly ? "week" : "day")} · ${span(a, b)}`,
+          label: all.length > 1 ? (k === 0 ? "First viewing" : k < done.length ? "Rewatch" : "In progress") : "",
+          head: `${num(on)} of ${count(cells.length, weekly ? "week" : "day")}, ${span(a, b)}`,
           cells,
         };
       });
@@ -196,21 +196,19 @@
   const shownWords = $derived(view ? (allWords ? view.words : view.words.slice(0, FIRST_WORDS)) : []);
 </script>
 
-<div class="st scroll">
+<div class="page scroll">
+  <PageTop back={() => (history.length > 1 ? history.back() : goto("/stats"))} />
   <div class="st-in">
-    <div class="st-top">
-      <button type="button" class="back" onclick={() => goto("/stats")}><Icon name="back" /><span>Back to stats</span></button>
-      {#if view}
-        <div class="sh-head">
-          <span class="sh-cover" aria-hidden="true"><Cover cover={view.card.cover} color={view.card.coverColor} native={view.card.titleNative} title={view.card.title} caption={view.card.coverCaption} /></span>
-          <div class="sh-text">
-            <h1 lang={view.card.titleNative ? "ja" : undefined}>{view.card.titleNative || view.card.title}</h1>
-            {#if view.card.titleNative}<p>{view.card.title}</p>{/if}
-            {#if view.meta}<p class="sh-meta">{view.meta}</p>{/if}
-          </div>
+    {#if view}
+      <div class="sh-head">
+        <span class="sh-cover" aria-hidden="true"><Cover cover={view.card.cover} color={view.card.coverColor} native={view.card.titleNative} title={view.card.title} caption={view.card.coverCaption} /></span>
+        <div class="sh-text">
+          <h1>{view.card.title}</h1>
+          {#if view.card.titleNative && view.card.titleNative !== view.card.title}<p lang="ja">{view.card.titleNative}</p>{/if}
+          {#if view.meta}<p class="muted">{view.meta}</p>{/if}
         </div>
-      {/if}
-    </div>
+      </div>
+    {/if}
 
     {#if error}<p class="err">{error}</p>{/if}
 
@@ -220,11 +218,11 @@
       {#if view.chart}
         <section aria-labelledby="h-ep">
           <div class="sec-head">
-            <h2 id="h-ep">Each episode</h2>
+            <h2 id="h-ep">Episodes</h2>
             <p class="readout" aria-live="polite">{readout}</p>
           </div>
           <div class="eps" class:many={view.eps.length > 60}>
-            <span class="eh">Cards mined</span>
+            <span class="eh">Cards</span>
             <div class="chart">
               <div class="axis" aria-hidden="true" style:height="{HB}px">
                 {#each view.cGrid as g (g.y)}<span style:bottom="{g.y}px">{g.label}</span>{/each}
@@ -266,13 +264,13 @@
       {/if}
 
       <section aria-labelledby="h-when">
-        <h2 id="h-when">When you watched</h2>
+        <h2 id="h-when">Viewing History</h2>
         {#if !view.rows.length}
-          <p class="note">Nothing of it watched in Telly yet.</p>
+          <p class="note">No viewing history.</p>
         {/if}
         {#each view.rows as r, i (i)}
           <div class="pass">
-            <p class="readout">{#if r.label}<b>{r.label}</b>{" · "}{/if}{r.head}</p>
+            <p class="readout">{#if r.label}<b>{r.label}</b>{", "}{/if}{r.head}</p>
             <div class="cells" role="img" aria-label={r.head}>
               {#each r.cells as c, j (j)}<span title={c.title} class:on={c.opacity > 0} style:--o={c.opacity}></span>{/each}
             </div>
@@ -283,7 +281,7 @@
       {#if view.words.length}
         <section aria-labelledby="h-mined">
           <div class="sec-head start">
-            <h2 id="h-mined">Words you mined</h2>
+            <h2 id="h-mined">Mined Words</h2>
             <span class="readout">{num(view.words.length)}</span>
           </div>
           <ul class="mined">
@@ -298,7 +296,7 @@
           {#if !allWords && view.words.length > FIRST_WORDS}
             <div class="more">
               <span>{count(view.words.length - FIRST_WORDS, "more word")}</span>
-              <button type="button" class="link-btn" onclick={() => (allWords = true)}>Show all</button>
+              <button type="button" class="link-btn" onclick={() => (allWords = true)}>Show All</button>
             </div>
           {/if}
         </section>
@@ -308,21 +306,16 @@
 </div>
 
 <style>
-  .st { position: absolute; inset: 0; overflow: auto; padding: 22px 32px 56px; }
-  .st-in { max-width: 1080px; margin: 0 auto; display: flex; flex-direction: column; gap: 36px; }
-  .st-top { display: flex; flex-direction: column; gap: 14px; }
-  .st-top .back { align-self: flex-start; }
+  .st-in { max-width: 1080px; display: flex; flex-direction: column; gap: 32px; }
   .sh-head { display: flex; flex-wrap: wrap; align-items: center; gap: 22px; }
   .sh-cover { flex: none; width: 100px; }
   .sh-text { flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-  h1 { font: 600 30px/1.2 var(--font-display); }
-  h1[lang="ja"] { font: 800 30px/1.2 var(--font-jp-title); letter-spacing: .02em; }
+  h1 { font: 700 22px/1.2 var(--font-ui); }
   .sh-text p { font-size: 14px; color: var(--ink-2); }
-  .sh-text .sh-meta { margin-top: 6px; font-size: 13.5px; }
   section { display: flex; flex-direction: column; gap: 14px; }
   .sec-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; }
   .sec-head.start { justify-content: flex-start; gap: 10px; }
-  h2 { font: 600 17px/1.2 var(--font-ui); }
+  h2 { font: 700 17px/1.2 var(--font-ui); }
   .readout { font-size: 13px; color: var(--ink-2); }
   .readout b { font-weight: 600; color: var(--ink); }
   .note { font-size: 14px; color: var(--ink-2); }
@@ -338,12 +331,12 @@
   .gl { position: absolute; left: 0; right: 0; border-top: 1px solid var(--rule); }
   .cols { position: absolute; inset: 0; display: flex; }
   .col { flex: 1 1 0; min-width: 0; height: 100%; display: flex; align-items: flex-end; justify-content: center; }
-  .bar { display: block; width: min(24px, 70%); border-radius: 4px 4px 0 0; background: var(--ink); }
+  .bar { display: block; width: min(24px, 70%); border-radius: 4px 4px 0 0; background: var(--accent); }
   .many .bar { border-radius: 1px 1px 0 0; }
   .bar.dim, .dot.dim { opacity: .2; }
   .plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-  .k-line { fill: none; stroke: var(--ink); stroke-width: 2px; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-  .dot { position: absolute; width: 8px; height: 8px; margin: 0 0 -4px -4px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 2px var(--bg); pointer-events: none; }
+  .k-line { fill: none; stroke: var(--accent); stroke-width: 2px; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+  .dot { position: absolute; width: 8px; height: 8px; margin: 0 0 -4px -4px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--bg); pointer-events: none; }
   .dot.big { width: 10px; height: 10px; margin: 0 0 -5px -5px; }
   .many .dot:not(.big) { display: none; }
   .xl { display: flex; height: 15px; margin-left: 44px; }
@@ -357,7 +350,7 @@
   .pass { display: flex; flex-direction: column; gap: 8px; }
   .cells { display: flex; flex-wrap: wrap; gap: 3px; }
   .cells span { display: block; width: 16px; height: 16px; border-radius: 3px; background: var(--sunk); }
-  .cells span.on { background: var(--ink); opacity: var(--o); }
+  .cells span.on { background: var(--accent); opacity: var(--o); }
 
   /* words you mined */
   .mined { list-style: none; padding: 0; border-top: 1px solid var(--rule); }
@@ -366,6 +359,7 @@
   .m-line { min-width: 0; font: 500 15px/1.5 var(--font-jp); }
   .m-line mark { font-weight: 700; color: inherit; background: linear-gradient(transparent 58%, var(--mark-soft) 58%); }
   .m-ep { font-size: 13px; color: var(--ink-2); white-space: nowrap; }
+  @media (max-width: 599px) { .mined li { grid-template-columns: minmax(0, 1fr) auto; } .m-line { grid-column: 1 / -1; grid-row: 2; } }
   .more { display: flex; align-items: center; gap: 14px; padding: 4px 4px 0; font-size: 13.5px; color: var(--ink-2); }
   .more .link-btn { color: var(--ink); }
 </style>

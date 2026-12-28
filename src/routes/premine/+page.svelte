@@ -2,7 +2,7 @@
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { onMount } from "svelte";
-  import Icon from "$lib/Icon.svelte";
+  import PageTop from "$lib/PageTop.svelte";
   import { call, callKept, errorText, kept, setWindowTitle, type Library, type PremineStatus, type PremineWord, type ShowView } from "$lib/api";
   import { clock, plural } from "$lib/format";
   import { app } from "$lib/state.svelte";
@@ -106,7 +106,7 @@
       key: "premined",
       state: "done",
       title: `${plural(status.added, "card")} added`,
-      text: `In ${list?.deck ?? "Anki"}. Telly is adding their pictures and audio.`,
+      text: `To ${list?.deck ?? "Anki"}. Pictures and audio follow.`,
     });
   }
 
@@ -128,38 +128,29 @@
   }
 </script>
 
-<div class="pm scroll">
-  <button type="button" class="back" onclick={() => goto(anime === null ? `/show?id=${id}` : `/anime?id=${anime}`)}><Icon name="back" /><span>Back</span></button>
-  {#if view}
-    <div class="pm-head">
-      <h2>Premine</h2>
-      <p class="pm-meta" lang="ja">{view.card.titleNative || view.card.title}</p>
-    </div>
-  {:else if names}
-    <div class="pm-head">
-      <h2>Premine</h2>
-      <p class="pm-meta"><span lang="ja">{names.native || names.title}</span> · every season and movie you have, as one</p>
-    </div>
-  {/if}
+<div class="page scroll">
+  <PageTop title="Premine" back={anime === null ? `/show?id=${id}` : `/anime?id=${anime}`} />
+  <div class="pm">
+  {#if view || names}<p class="pm-for">{view ? view.card.title : names?.title}</p>{/if}
 
   {#if error}
     <p class="err">{error}</p>
   {/if}
 
   {#if status?.working}
-    <p class="pm-step"><span class="spin"></span>{mine(status) ? status.step : "Waiting for another show’s premining"}</p>
+    <p class="pm-step"><span class="spin"></span>{mine(status) ? status.step : "Waiting for another show"}</p>
     <span class="bar pm-bar"><i style:width="{Math.round(100 * status.progress)}%"></i></span>
   {:else if status?.error}
     <p class="err">{status.error}</p>
-    <button type="button" class="btn quiet" onclick={start}>Try again</button>
+    <button type="button" class="btn quiet" onclick={start}>Try Again</button>
   {/if}
 
   {#if list}
     {#if list.withoutSubs.length}
-      <p class="pm-note">{anime === null ? listed(list.withoutSubs) : plural(list.withoutSubs.length, "episode")} {list.withoutSubs.length === 1 ? "has" : "have"} no subtitles yet and {list.withoutSubs.length === 1 ? "isn’t" : "aren’t"} counted.</p>
+      <p class="pm-note">{anime === null ? listed(list.withoutSubs) : plural(list.withoutSubs.length, "episode")} without subtitles, not counted.</p>
     {/if}
     {#if list.uses}
-      <p class="pm-sum"><b>{Math.floor(known)}%</b> of the words in the {anime === null ? "show" : "anime"} are known</p>
+      <p class="pm-sum"><b>{Math.floor(known)}%</b> of words known</p>
       {#if status && !status.working && status.skipped.length}
         <div class="pm-skipped">
           <p>{plural(status.skipped.length, "card")} not added:</p>
@@ -175,34 +166,33 @@
               oninput={(e) => { const n = e.currentTarget.valueAsNumber; if (!Number.isNaN(n)) target = n; }} />
             <span>%</span>
           </label>
-          <span class="pm-deck">{plural(needed.length, "word")} · cards go into {list.deck}</span>
+          <span class="pm-deck">{plural(needed.length, "word")}, deck: {list.deck}</span>
           <span class="grow"></span>
           <button type="button" class="btn" disabled={!needed.length || status?.working} onclick={make}>
-            {needed.length ? `Make ${plural(needed.length, "card")}` : "Make cards"}
+            {needed.length ? `Create ${plural(needed.length, "Card")}` : "Create Cards"}
           </button>
         </div>
 
         <div class="pm-row head">
-          <span>Word</span><span class="num">Times</span><span class="num">Rank</span><span>First line</span>
+          <span>Word</span><span class="num">Times</span><span class="num">Rank</span><span>First Line</span>
         </div>
         {#each needed as w (key(w))}
           <div class="pm-row">
             <span class="pm-word"><b lang="ja">{w.headword}</b>{#if w.reading && w.reading !== w.headword}<span lang="ja">{w.reading}</span>{/if}</span>
             <span class="num">×{w.count}</span>
             <span class="num rank">{w.rank ? `#${w.rank.toLocaleString("en-GB")}` : "–"}</span>
-            <span class="pm-line"><q lang="ja">{w.before}<mark>{w.word}</mark>{w.after}</q><small>{w.part ? `${w.part} · ` : ""}E{w.number} · {clock(w.start)}</small></span>
+            <span class="pm-line"><q lang="ja">{w.before}<mark>{w.word}</mark>{w.after}</q><small>{w.part ? `${w.part}, ` : ""}Episode {w.number}, {clock(w.start)}</small></span>
           </div>
         {/each}
       {/if}
     {/if}
   {/if}
+  </div>
 </div>
 
 <style>
-  .pm { position: absolute; inset: 0; overflow: auto; padding: 18px 32px 40px; }
-  .pm-head { margin: 14px 0 18px; }
-  .pm-head h2 { font: 600 26px/1.2 var(--font-ui); }
-  .pm-meta { font-size: 13.5px; color: var(--ink-2); margin-top: 4px; }
+  .pm { max-width: 1080px; }
+  .pm-for { margin-bottom: 14px; font: 700 17px/1.3 var(--font-ui); }
   .pm-step { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--ink-2); margin: 6px 0 8px; }
   .pm-bar { width: 240px; margin-bottom: 18px; }
   .pm-sum { font-size: 14.5px; margin: 4px 0 6px; }
@@ -225,4 +215,5 @@
   .pm-line q { font: 500 14.5px/1.45 var(--font-jp); quotes: "「" "」"; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   .pm-line mark { font-weight: 700; color: inherit; background: linear-gradient(transparent 58%, var(--mark-soft) 58%); }
   .pm-line small { font-size: 12px; color: var(--ink-3); white-space: nowrap; }
+  @media (max-width: 760px) { .pm-row { grid-template-columns: minmax(0, 1fr) 50px; } .pm-row .rank, .pm-row.head span:nth-child(3), .pm-row.head span:nth-child(4) { display: none; } .pm-line { grid-column: 1 / -1; } }
 </style>

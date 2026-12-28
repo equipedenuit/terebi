@@ -46,7 +46,7 @@ const FITS_NOT: f64 = 0.15;
 /// After this, the quick sync stops trying more files.
 const GREAT_SYNC: f64 = 0.75;
 /// What an episode's work says when its rip isn't where Telly has it.
-pub const GONE: &str = "The file isn’t there any more";
+pub const GONE: &str = "The file was not found";
 /// The most subtitle files tried per episode. Matching a file to the rip's own
 /// subtitles takes a fraction of a second, so it can try every set Jimaku has.
 const MAX_TRIES: usize = 12;
@@ -735,7 +735,7 @@ const ROOM_TO_SPARE: u64 = 500 * 1024 * 1024;
 fn no_room(backend: &Backend, episode: &Episode) -> Option<String> {
     let folder = backend.media_dir();
     if std::fs::create_dir_all(&folder).is_err() {
-        return Some(format!("Waiting for the copies folder, which isn’t there: {}", folder.display()));
+        return Some(format!("Folder for converted episodes not found: {}", folder.display()));
     }
     let needed = episode.size.max(0) as u64 + ROOM_TO_SPARE;
     let free = crate::drives::free_space(&folder)?;
@@ -834,7 +834,7 @@ fn catch_up_worker(backend: &Backend) {
             if !pictures && !english {
                 continue;
             }
-            let doing = if pictures { "Making the seek bar’s pictures for" } else { "Reading the English lines of" };
+            let doing = if pictures { "Creating previews for" } else { "Reading the English lines of" };
             set_task(slot, Some(task(&show, &episode, doing)));
             let _ = std::fs::create_dir_all(sheet.parent().expect("a folder"));
             // Telly's copy of an episode is quick to read: its pictures are made from it, on their own.
@@ -1026,7 +1026,7 @@ pub fn move_copies(backend: Arc<Backend>, before: PathBuf) {
         }
         let copies: Vec<Episode> = backend.db.all_episodes().unwrap_or_default().into_iter().filter(plays_a_copy).collect();
         let task = |progress: f64| {
-            let label = "Moving Telly’s copies of episodes".to_string();
+            let label = "Moving converted episodes".to_string();
             set_task(&backend.jobs.download, Some(Task { show_id: 0, episode_id: 0, number: 0, title: "Telly".into(), label, progress }))
         };
         let mut failed: Vec<String> = Vec::new();
@@ -1058,7 +1058,7 @@ pub fn move_copies(backend: Arc<Backend>, before: PathBuf) {
         if failed.is_empty() {
             backend.push_event("done", "Copies moved", &backend.media_dir().to_string_lossy(), 0, 0);
         } else {
-            backend.push_event("failed", "Some copies didn’t move", &failed.join("\n"), 0, 0);
+            backend.push_event("failed", "Some episodes were not moved", &failed.join("\n"), 0, 0);
         }
     });
 }
@@ -1287,7 +1287,7 @@ fn pictures_after(backend: &Backend, slot: &Mutex<Option<Task>>, ffmpeg: &Path, 
     }
     after_the_player(backend, rip, None);
     let _turn = drive.take(place(backend, episode));
-    update_task(slot, Some(&format!("Making the seek bar’s pictures for {} {}", show.title, episode.number)), 0.0);
+    update_task(slot, Some(&format!("Creating previews for {} {}", show.title, episode.number)), 0.0);
     let _ = std::fs::create_dir_all(sheet.parent().expect("a folder"));
     let _ = media::make_sheet(ffmpeg, rip, probe.duration, &sheet);
 }
@@ -1454,7 +1454,7 @@ pub fn get_kanaria(backend: std::sync::Arc<Backend>) {
                     continue;
                 }
                 let partial = dir.join(format!("{name}.part"));
-                let mut response = agent.get(format!("{}/{name}", kanaria::URL)).call().map_err(|e| anyhow!("couldn’t download {name} ({e})"))?;
+                let mut response = agent.get(format!("{}/{name}", kanaria::URL)).call().map_err(|e| anyhow!("could not download {name} ({e})"))?;
                 let mut reader = response.body_mut().with_config().limit(1024 * 1024 * 1024).reader();
                 let mut file = std::fs::File::create(&partial)?;
                 let mut buffer = vec![0u8; 1 << 20];
@@ -1474,9 +1474,9 @@ pub fn get_kanaria(backend: std::sync::Arc<Backend>) {
         })();
         set_task(&backend.jobs.download, None);
         if let Err(e) = result {
-            backend.push_event("failed", "Kanaria didn’t download", &format!("{e:#}"), 0, 0);
+            backend.push_event("failed", "Could not download Kanaria", &format!("{e:#}"), 0, 0);
         } else {
-            backend.push_event("done", "Kanaria is ready", "Telly can make subtitles for episodes Jimaku has nothing for.", 0, 0);
+            backend.push_event("done", "Kanaria is ready", "Missing subtitles can now be generated.", 0, 0);
         }
         backend.refresh_tools();
     });
@@ -1575,7 +1575,7 @@ pub fn translation(backend: &Backend, episode: &Episode) -> Result<Vec<Line>> {
     }
     let Some(probe) = stored_probe(backend, episode.id) else { return Ok(Vec::new()) };
     let Some(track) = media::english_text_track(&probe) else { return Ok(Vec::new()) };
-    let ffmpeg = backend.tools().ffmpeg.ok_or_else(|| anyhow!("Telly needs ffmpeg for this. Choose it in Settings."))?;
+    let ffmpeg = backend.tools().ffmpeg.ok_or_else(|| anyhow!("FFmpeg is needed. Select it in Settings."))?;
     let format = media::text_format(&track.codec);
     let text = media::read_subtitle_track(&ffmpeg, Path::new(&episode.path), track.index, format)?;
     keep_lines(backend, episode.id, &text, format)
@@ -2670,11 +2670,11 @@ fn find_subtitles(backend: &Backend, slot: &Mutex<Option<Task>>, ffmpeg: &Path, 
         }
     }
     let Some(Pick { synced, name, filed_as, .. }) = best else {
-        return no_subtitles(backend, episode.id, "None of Jimaku’s files for this episode are Japanese subtitles Telly can read", None);
+        return no_subtitles(backend, episode.id, "Jimaku has no readable Japanese subtitles for this episode", None);
     };
     if synced.score < FITS_NOT {
         // Every file is another episode's, or another cut's: none is better than wrong ones.
-        return no_subtitles(backend, episode.id, &format!("None of Jimaku’s {} files fit this episode", tried.len()), Some(synced.score));
+        return no_subtitles(backend, episode.id, &format!("None of the {} files on Jimaku match this episode", tried.len()), Some(synced.score));
     }
     // The numbering that fitted, for the rest of this season folder.
     if synced.score >= GREAT_SYNC {
@@ -2715,7 +2715,7 @@ pub fn use_file(backend: &Backend, episode: &Episode, path: &Path, name: &str) -
     let lines = subs::parse(name, &std::fs::read(path)?)?;
     let tools = backend.tools();
     let (Some(ffmpeg), Some(ffprobe)) = (tools.ffmpeg, tools.ffprobe) else {
-        return Err(anyhow!("Telly needs ffmpeg for this. Choose it in Settings."));
+        return Err(anyhow!("FFmpeg is needed. Select it in Settings."));
     };
     let probe = stored_probe(backend, episode.id).map(Ok).unwrap_or_else(|| media::probe(&ffprobe, Path::new(&episode.path)))?;
     let timing = timing_for(backend, &ffmpeg, &probe, episode)?;
@@ -2748,7 +2748,7 @@ mod tests {
         // A folder that can't be made (its drive is unplugged; here, a file is in the way).
         std::fs::write(dir.join("unplugged"), b"").unwrap();
         backend.call("setSetting", serde_json::json!({ "key": "media.folder", "value": dir.join("unplugged").join("copies").to_string_lossy() })).unwrap();
-        assert!(no_room(&backend, &episode).is_some_and(|why| why.starts_with("Waiting for the copies folder, which isn’t there")));
+        assert!(no_room(&backend, &episode).is_some_and(|why| why.starts_with("Folder for converted episodes not found")));
         assert_eq!((size_text(350 * 1024 * 1024), size_text(1536 * 1024 * 1024)), ("350 MB".to_string(), "1.5 GB".to_string()));
         drop(backend);
         let _ = std::fs::remove_dir_all(dir);
@@ -3047,7 +3047,7 @@ mod tests {
         assert_eq!(backend.db.episode(id).unwrap().unwrap().subs_state, "pending");
         assert!(take(&backend, "subs").is_none());
         // What the worker found under the old match is let go.
-        no_subtitles(&backend, id, "None of Jimaku’s 3 files fit this episode", None).unwrap();
+        no_subtitles(&backend, id, "None of the 3 files on Jimaku match this episode", None).unwrap();
         assert_eq!(backend.db.episode(id).unwrap().unwrap().subs_state, "pending");
         // Once it's done with it, it's taken again.
         backend.jobs.stale.lock().unwrap().remove(&id);
@@ -3359,7 +3359,7 @@ mod tests {
         let episodes = (1..=4).map(|number| crate::db::NewEpisode { number, path: rips.join(format!("Show - 0{number}.mkv")).to_string_lossy().into_owned(), size: 1, duration: 1400.0 }).collect();
         let show = backend.db.add_show(&crate::db::NewShow { folder: rips.to_string_lossy().into_owned(), title: "Show".into(), episodes, ..Default::default() }).unwrap();
         let ids: Vec<i64> = backend.db.episodes(show).unwrap().iter().map(|e| e.id).collect();
-        backend.db.set_subs(ids[1], "none", "None of Jimaku’s 3 files fit this episode", "", Some(0.0), None).unwrap();
+        backend.db.set_subs(ids[1], "none", "None of the 3 files on Jimaku match this episode", "", Some(0.0), None).unwrap();
         backend.db.set_subs(ids[2], "synced", &format!("shifted +1.0 s · matched to the speech · {BY_HAND}"), "Other.srt", Some(0.9), Some(1000)).unwrap();
         // No rip is there to read, and none is.
         keep_own_files(&backend);

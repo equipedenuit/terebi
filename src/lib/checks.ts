@@ -7,17 +7,17 @@ import { call, errorText, inTauri, type AnkiNames, type ClaudeStatus, type Hachi
 
 /** What Settings' Overview and the setup call each check, and the page of Settings that sets it right. */
 export const IN_SETTINGS: Record<string, { name: string; page: string }> = {
-  ffmpeg: { name: "ffmpeg", page: "playing" },
+  ffmpeg: { name: "FFmpeg", page: "playing" },
   clip: { name: "Pictures and audio for cards", page: "playing" },
   jimaku: { name: "Subtitles", page: "keys" },
-  machine: { name: "Machine-made subtitles", page: "subtitles" },
+  machine: { name: "Generated subtitles", page: "subtitles" },
   anki: { name: "Anki", page: "cards" },
   fields: { name: "Note type", page: "cards" },
   deck: { name: "Deck", page: "cards" },
   beacon: { name: "Anki Beacon", page: "cards" },
   hachidori: { name: "Hachidori", page: "lookups" },
   dictionaries: { name: "Dictionaries", page: "lookups" },
-  claude: { name: "Explain and Previously on", page: "explain" },
+  claude: { name: "Explanations and recaps", page: "explain" },
   anilist: { name: "AniList", page: "keys" },
 };
 
@@ -81,20 +81,20 @@ export const linked = (hd: HachidoriInfo | null) => hd?.status?.state === "linke
 export function hachidoriCheck(hd: HachidoriInfo | null): Check {
   const check = (state: CheckState, text: string): Check => ({ id: "hachidori", state, text });
   if (!inTauri) return check("off", "Hachidori runs in the app only.");
-  if (ownLookups && !onPhone) return check("ok", "On Linux, Telly looks words up itself with the dictionaries in the folder below: click a word in the subtitles.");
+  if (ownLookups && !onPhone) return check("ok", "Built-in lookups are used, with the dictionaries below.");
   if (!hd) return check("wait", "Starting…");
-  if (!hd.prepared) return check("bad", "Not set up. Run npm run prepare:hachidori, then restart Telly.");
+  if (!hd.prepared) return check("bad", "Not included in this build.");
   const s = hd.status;
   if (!s) return check("wait", "Starting…");
   switch (s.state) {
     case "linked":
-      return check("ok", `Linked to the browser’s Hachidori${s.host ? ` (${s.host})` : ""}: its dictionaries, settings, and Anki setup.`);
+      return check("ok", `Linked to Hachidori in the browser${s.host ? ` (${s.host})` : ""}.`);
     case "connecting":
-      return check("wait", `Connecting to the browser’s Hachidori…${s.detail ? ` ${s.detail}` : ""}`);
+      return check("wait", `Connecting to Hachidori in the browser…${s.detail ? ` ${s.detail}` : ""}`);
     case "standalone":
-      return check("ok", "Running on its own, with the dictionaries and Anki setup below.");
+      return check("ok", "Running with the dictionaries below.");
     case "link-failed":
-      return check("bad", `Couldn’t link: ${s.detail}. Open Anki with Hachidori Relay, or leave Telly’s relay on, then open Hachidori in the browser.`);
+      return check("bad", `Could not link: ${s.detail}. Open Hachidori in the browser, with Anki or the relay running.`);
     case "error":
       return check("bad", s.detail);
     default:
@@ -105,13 +105,13 @@ export function hachidoriCheck(hd: HachidoriInfo | null): Check {
 /** Your dictionaries going into Telly's Hachidori. */
 export function dictionariesCheck(own: OwnHachidori, hd: HachidoriInfo | null): Check {
   const check = (state: CheckState, text: string): Check => ({ id: "dictionaries", state, text });
-  if (linked(hd)) return check("ok", "Linked, so the dictionaries are the browser Hachidori’s.");
-  if (!own.folder) return check("bad", "Choose the folder your Yomitan dictionaries (.zip files) are in.");
-  if (!own.total) return check("bad", "There are no dictionaries (.zip files) in this folder.");
-  const failed = own.failed.length ? ` Couldn’t install: ${own.failed.join(", ")}.` : "";
-  if (own.installing) return check("wait", `Installing ${own.installing} · ${own.installed} of ${own.total} installed.${failed}`);
-  if (own.installed === own.total) return check(failed ? "warn" : "ok", `All ${own.total} are installed.${failed}`);
-  return check(failed ? "warn" : "wait", `${own.installed} of ${own.total} installed; the rest go in while Telly is open.${failed}`);
+  if (linked(hd)) return check("ok", "The dictionaries of Hachidori in the browser are used.");
+  if (!own.folder) return check("bad", "Select the folder of the Yomitan dictionaries (.zip files).");
+  if (!own.total) return check("bad", "This folder contains no dictionaries (.zip files).");
+  const failed = own.failed.length ? ` Not installed: ${own.failed.join(", ")}.` : "";
+  if (own.installing) return check("wait", `Installing ${own.installing}, ${own.installed} of ${own.total} done.${failed}`);
+  if (own.installed === own.total) return check(failed ? "warn" : "ok", `${own.total} installed.${failed}`);
+  return check(failed ? "warn" : "wait", `${own.installed} of ${own.total} installed.${failed}`);
 }
 
 /** Every check. */
@@ -123,48 +123,48 @@ export function checks(f: Facts): Check[] {
   // Your rips
   if (status) {
     const tools = status.tools;
-    if (!tools.ffmpeg) add("ffmpeg", "bad", "Telly can’t find ffmpeg, which it needs to play and convert rips. Choose ffmpeg.exe (its folder needs ffprobe.exe too).");
+    if (!tools.ffmpeg) add("ffmpeg", "bad", "FFmpeg was not found. It is needed to play and convert videos.");
     else {
-      add("ffmpeg", "ok", `Using ${tools.ffmpeg}`);
-      add("clip", tools.canClip ? "ok" : "warn", tools.canClip ? "ffmpeg can make them." : "This ffmpeg can’t make AVIF and Opus for cards (it needs libsvtav1 and libopus).");
+      add("ffmpeg", "ok", `${tools.ffmpeg}`);
+      add("clip", tools.canClip ? "ok" : "warn", tools.canClip ? "Supported." : "Cards need FFmpeg with libsvtav1 and libopus.");
     }
   }
 
   // Subtitles
-  if (!String(settings["jimaku.key"] ?? "").trim()) add("jimaku", "bad", "Add a Jimaku API key so Telly can find subtitles.");
+  if (!String(settings["jimaku.key"] ?? "").trim()) add("jimaku", "bad", "A Jimaku API key is needed to find subtitles.");
   else if (f.jimaku === null) add("jimaku", "wait", "Checking the Jimaku API key…");
-  else if (f.jimaku === "") add("jimaku", "ok", "Jimaku takes the API key.");
+  else if (f.jimaku === "") add("jimaku", "ok", "The Jimaku API key is valid.");
   else add("jimaku", "bad", f.jimaku);
   if (status) {
-    if (String(settings["openrouter.key"] ?? "").trim()) add("machine", "ok", "A model on OpenRouter makes subtitles for episodes Jimaku has nothing for.");
-    else if (status.tools.kanaria) add("machine", "ok", "Kanaria makes subtitles on this computer for episodes Jimaku has nothing for.");
-    else add("machine", "off", "Get Kanaria (287 MB) so Telly can make subtitles for episodes Jimaku has nothing for.");
+    if (String(settings["openrouter.key"] ?? "").trim()) add("machine", "ok", "Generated with a model on OpenRouter.");
+    else if (status.tools.kanaria) add("machine", "ok", "Generated with Kanaria on this computer.");
+    else add("machine", "off", "Kanaria (287 MB) is not installed.");
   }
 
   // Anki
   if (status) {
     const open = status.anki;
-    add("anki", open ? "ok" : "warn", open ? "Anki is open." : "Anki isn’t open, or AnkiConnect isn’t installed.");
+    add("anki", open ? "ok" : "warn", open ? "Anki is connected." : "Anki is not running, or AnkiConnect is not installed.");
     const model = noteType(settings);
     if (!open) add("fields", "off", "Open Anki to check the note type and its fields.");
-    else if (!f.anki) add("fields", "wait", "Asking Anki about the note type…");
+    else if (!f.anki) add("fields", "wait", "Checking the note type…");
     else if (!f.anki.noteTypes.includes(model)) add("fields", "bad", `Anki has no note type called ${model}.`);
     else {
       const wanted = [status.fields.sentence, status.fields.picture, status.fields.audio, status.fields.info];
       const missing = wanted.filter((name) => !f.anki?.fields.includes(name));
       if (missing.length) add("fields", "bad", `${model} has no ${list(missing, "or")} field.`);
-      else add("fields", "ok", `${model} has the fields cards use: ${list(wanted, "and")}.`);
+      else add("fields", "ok", `${model} has all fields.`);
     }
     const into = deck(settings);
     if (open && f.anki && !into.includes("{show}")) {
-      if (f.anki.decks.includes(into)) add("deck", "ok", `Cards go in ${into}.`);
-      else add("deck", "warn", `Anki has no deck called ${into}. Make it in Anki, or choose another.`);
+      if (f.anki.decks.includes(into)) add("deck", "ok", `Cards are added to ${into}.`);
+      else add("deck", "warn", `Anki has no deck called ${into}. Create it in Anki, or select another deck.`);
     }
     const m = status.mining;
-    if (m?.beacon) add("beacon", "ok", "Anki Beacon is telling Telly about new cards.");
+    if (m?.beacon) add("beacon", "ok", "Anki Beacon is connected.");
     else if (m?.listening)
-      add("beacon", open ? "warn" : "off", `Anki Beacon isn’t connected. Cards still get their picture and audio, up to 2 seconds later. To connect it, add ${status.beaconAddress} to Beacon’s config in Anki (Tools → Add-ons → Anki Beacon → Config).`);
-    else add("beacon", m?.listenError ? "bad" : "off", m?.listenError ?? "Not listening for Anki Beacon.");
+      add("beacon", "off", `Anki Beacon is not connected (optional). Its address is ${status.beaconAddress}.`);
+    else add("beacon", m?.listenError ? "bad" : "off", m?.listenError ?? "Anki Beacon is not available.");
   }
 
   // Lookups
@@ -172,17 +172,17 @@ export function checks(f: Facts): Check[] {
   if (f.own) out.push(dictionariesCheck(f.own, f.hd));
 
   // Explain and Previously on
-  if (!f.claude) add("claude", "wait", "Looking for Claude Code…");
+  if (!f.claude) add("claude", "wait", "Checking…");
   else if (f.claude.openrouter) add("claude", "ok", f.claude.detail);
   else if (f.claude.available) add("claude", "ok", `Claude Code ${f.claude.version.replace(/\s*\(Claude Code\)$/, "")} is installed.`);
-  else add("claude", "bad", `Telly can’t find Claude Code: ${f.claude.detail} Install Claude Code, sign in, and check again, or add an OpenRouter API key and gpt-oss on OpenRouter answers instead.`);
+  else add("claude", "bad", `Claude Code was not found: ${f.claude.detail} Install it and sign in, or add an OpenRouter API key.`);
 
   // AniList
   const user = String(settings["anilist.user"] ?? "");
   const anilistError = String(settings["anilist.error"] ?? "");
-  if (!user) add("anilist", "off", "Not signed in, so what you watch doesn’t go on an AniList list.");
-  else if (anilistError) add("anilist", "warn", `Your AniList list wasn’t updated: ${anilistError}. Telly tries again every 10 minutes.`);
-  else add("anilist", "ok", `Signed in as ${user}. Episodes you watch go on your AniList list.`);
+  if (!user) add("anilist", "off", "Not signed in.");
+  else if (anilistError) add("anilist", "warn", `The AniList list was not updated: ${anilistError}. The next attempt is in 10 minutes.`);
+  else add("anilist", "ok", `Signed in as ${user}.`);
 
   return out;
 }

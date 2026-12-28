@@ -34,10 +34,10 @@
 
   /** The setup's screens, in order. */
   const SCREENS = [
-    { id: "anime", name: "Your anime" },
-    { id: "keys", name: "Your keys" },
-    { id: "rest", name: "The rest" },
-    { id: "library", name: "Your library" },
+    { id: "anime", name: "Folders" },
+    { id: "keys", name: "Accounts" },
+    { id: "rest", name: "Checks" },
+    { id: "library", name: "Library" },
   ] as const;
 
   let settings = $state<Settings>(kept<Settings>("settings") ?? {});
@@ -136,7 +136,7 @@
     try {
       await call("setSetting", { key: k, value });
     } catch (e) {
-      toast({ key: "set", state: "failed", title: "Not saved", text: errorText(e) });
+      toast({ key: "set", state: "failed", title: "Could not save the setting", text: errorText(e) });
       return;
     }
     if (k === "jimaku.key") {
@@ -215,7 +215,7 @@
   const unread = $derived(chosen.filter((c) => c.state === "waiting" || c.state === "reading"));
 
   async function chooseFolders() {
-    choose(await pickFolders("Choose the folders your anime is in"));
+    choose(await pickFolders("Select Folders"));
   }
 
   /** Takes the folders chosen, and reads them one after another while the setup goes on. */
@@ -240,7 +240,7 @@
       const n = kinds.filter((k) => k === kind).length;
       return n ? [plural(n, one, many)] : [];
     };
-    return [...count("season", "season"), ...count("movie", "movie"), ...count("ova", "OVA"), ...count("specials", "set of specials", "sets of specials"), plural(episodes, "episode")].join(" · ");
+    return [...count("season", "season"), ...count("movie", "movie"), ...count("ova", "OVA"), ...count("specials", "set of specials", "sets of specials"), plural(episodes, "episode")].join(", ");
   }
 
   /** What a folder's scan found, as something to add. */
@@ -310,7 +310,7 @@
   }
 
   async function chooseFfmpeg() {
-    const path = await pickFile("Choose ffmpeg.exe", ["exe"], "ffmpeg");
+    const path = await pickFile("Select FFmpeg", ["exe"], "ffmpeg");
     if (!path) return;
     await set("tools.ffmpeg", path);
     await lookAgain();
@@ -320,7 +320,7 @@
     try {
       status = await call<Status>("findTools");
     } catch (e) {
-      toast({ key: "tools", state: "failed", title: "Couldn’t look for ffmpeg", text: errorText(e) });
+      toast({ key: "tools", state: "failed", title: "Could not search for FFmpeg", text: errorText(e) });
     }
   }
 
@@ -348,7 +348,6 @@
   const keysNeeded = $derived(claudeFound ? 2 : 3);
   const keysChecked = $derived([jimakuState === "ok", anilistState === "ok", !claudeFound && routerState === "ok"].filter(Boolean).length);
   const keysDone = $derived(jimakuState === "ok" && anilistState === "ok" && routerDone);
-  const toGo = $derived(["None", "One", "Two", "Three"][keysNeeded - keysChecked] ?? "");
 
   async function askRouter() {
     if (!str("openrouter.key")) return void (router = null);
@@ -382,7 +381,7 @@
       await call("anilistSignOut");
       settings = await call<Settings>("settings");
     } catch (e) {
-      toast({ key: "anilist", state: "failed", title: "Not signed out", text: errorText(e) });
+      toast({ key: "anilist", state: "failed", title: "Could not sign out", text: errorText(e) });
     }
   }
 
@@ -393,7 +392,7 @@
       const text = (await navigator.clipboard.readText()).trim();
       if (text) return take(text);
     } catch {
-      toast({ key: "paste", state: "info", title: "Press Ctrl+V to paste it", text: "Telly couldn’t read the clipboard itself." });
+      toast({ key: "paste", state: "info", title: "The clipboard could not be read", text: "Press Ctrl+V to paste." });
     }
     input?.focus();
   }
@@ -405,7 +404,7 @@
         await openUrl(link);
       } else window.open(link);
     } catch (e) {
-      toast({ key: "link", state: "failed", title: "Couldn’t open the browser", text: errorText(e) });
+      toast({ key: "link", state: "failed", title: "Could not open the browser", text: errorText(e) });
     }
   }
 
@@ -417,10 +416,10 @@
 
   /** The card's parts Telly fills, each with the setting its field is kept in. */
   const FIELDS = [
-    { key: "anki.field.sentence", part: "sentence", name: "The line" },
-    { key: "anki.field.picture", part: "picture", name: "Its moving picture" },
-    { key: "anki.field.audio", part: "audio", name: "Its audio" },
-    { key: "anki.field.info", part: "info", name: "Where it’s from" },
+    { key: "anki.field.sentence", part: "sentence", name: "Sentence" },
+    { key: "anki.field.picture", part: "picture", name: "Picture" },
+    { key: "anki.field.audio", part: "audio", name: "Audio" },
+    { key: "anki.field.info", part: "info", name: "Source" },
   ] as const;
   /** Anki has no note type of the name Telly has for cards. */
   const noType = $derived(!!status?.anki && !!anki && !anki.noteTypes.includes(noteType(settings)));
@@ -433,7 +432,7 @@
   const asked = $derived([noFfmpeg, noType || noField.length > 0 || noDeck, noDictionaries].filter(Boolean).length);
 
   async function chooseDictionaries() {
-    const folder = await pickFolder("Choose the dictionaries folder");
+    const folder = await pickFolder("Dictionary Folder");
     if (!folder) return;
     await set("hachidori.dictionaries", folder);
     own = await call<OwnHachidori>("ownHachidori").catch(() => own);
@@ -457,7 +456,7 @@
   async function settle() {
     const folders = chosen.filter((c) => c.library && c.state !== "error").map((c) => ({ folder: c.path, films: c.films }));
     const out = finds.filter((f) => !f.include && !f.added).flatMap((f) => f.asRead.flatMap((s) => s.episodes.map((e) => ({ path: e.path, duration: e.duration }))));
-    if (folders.length) await call("setupLibraries", { folders, out }).catch((e) => toast({ key: "libraries", state: "failed", title: "Your folders weren’t made libraries", text: errorText(e) }));
+    if (folders.length) await call("setupLibraries", { folders, out }).catch((e) => toast({ key: "libraries", state: "failed", title: "Could not create the libraries", text: errorText(e) }));
   }
 
   /** Adds everything that's ticked, each as Add media… would when nothing is changed, then opens Telly. */
@@ -497,7 +496,7 @@
 
 <div class="setup scroll">
   <header class="top">
-    <span class="title">Setting up Telly</span>
+    <span class="title">Telly Setup</span>
     <ol class="steps" aria-label="Setup">
       {#each SCREENS as s, i (s.id)}
         <li>
@@ -507,7 +506,7 @@
         </li>
       {/each}
     </ol>
-    {#if again}<button type="button" class="link-btn" onclick={() => goto("/settings")}>Close setup</button>{/if}
+    {#if again}<button type="button" class="link-btn" onclick={() => goto("/settings")}>Close Setup</button>{/if}
   </header>
 
   <main>
@@ -515,26 +514,26 @@
 
     {#if shown === "anime"}
       <div class="intro">
-        <h1>Where’s your anime?</h1>
-        <p class="lede">Choose the folders your rips are in. Telly reads them while you do the rest, and never moves or changes them.</p>
+        <h1>Video Folders</h1>
+        <p class="lede">Select the folders that contain anime. The files are not moved or changed.</p>
       </div>
       {#if noFfmpeg}
         <section class="card ask">
           <div class="q">
-            <h2>Telly can’t find ffmpeg, which it reads your rips with</h2>
-            <p>Choose ffmpeg.exe (its folder needs ffprobe.exe too).</p>
+            <h2>FFmpeg was not found</h2>
+            <p>It is needed to play and convert videos. FFprobe is needed in the same folder.</p>
           </div>
           <div class="actions">
-            <button type="button" class="btn" onclick={chooseFfmpeg}>Choose ffmpeg.exe…</button>
-            <button type="button" class="btn quiet" onclick={lookAgain}>Look again</button>
+            <button type="button" class="btn" onclick={chooseFfmpeg}>Choose Program…</button>
+            <button type="button" class="btn quiet" onclick={lookAgain}>Search Again</button>
           </div>
         </section>
       {/if}
       <div class="drop" class:over={dropping}>
         <span class="drop-ic"><Icon name="folder" /></span>
-        {#if inTauri}<b>Drop folders here</b>{/if}
-        <button type="button" class="btn big" onclick={chooseFolders}>Choose folders…</button>
-        <span class="muted">A folder of anime, a folder of films, or one show’s folder. Add as many as you like.</span>
+        {#if inTauri}<b>Drop Folders Here</b>{/if}
+        <button type="button" class="btn big" onclick={chooseFolders}>Choose Folders…</button>
+        <span class="muted">Series, movies, or a single show.</span>
       </div>
       {#if chosen.length}
         <div class="card">
@@ -545,43 +544,43 @@
                 <span class="mono path">{c.path}</span>
                 <small class:wrong={c.state === "error"}>
                   {#if c.state === "error"}{c.error}
-                  {:else if c.state === "waiting"}Waiting to be read
-                  {:else if c.state === "reading"}Reading… {c.finds.length} found so far{#if c.left}, {c.left} to go{/if}
-                  {:else if c.finds.length}{c.finds.length === 1 ? `${c.finds[0].name} · ${c.finds[0].holds}` : `${c.finds.length} found`}{#if c.have} · {c.have} in Telly already{/if}
-                  {:else if c.have}All of it is in Telly already
-                  {:else}No videos Telly can read in it{/if}
+                  {:else if c.state === "waiting"}Waiting
+                  {:else if c.state === "reading"}Reading, {c.finds.length} found{#if c.left}, {c.left} left{/if}
+                  {:else if c.finds.length}{c.finds.length === 1 ? `${c.finds[0].name}, ${c.finds[0].holds}` : `${c.finds.length} found`}{#if c.have}, {c.have} already in the library{/if}
+                  {:else if c.have}Already in the library
+                  {:else}No videos found{/if}
                 </small>
               </span>
-              <button type="button" class="btn quiet small" onclick={() => takeOut(c)}>Take out</button>
+              <button type="button" class="btn quiet small" onclick={() => takeOut(c)}>Remove</button>
             </div>
           {/each}
         </div>
-        <p class="muted">You’ll check what Telly found at the end, before anything is added. A folder of anime or of films becomes one of your libraries: Telly looks there again for new shows, and downloads go there.</p>
+        <p class="muted">The shows found can be reviewed before they are added. New shows in these folders are added automatically.</p>
       {:else if shows}
-        <p class="muted">Your library has {plural(shows, "show")}.</p>
+        <p class="muted">The library contains {plural(shows, "show")}.</p>
       {/if}
     {:else if shown === "keys"}
       <div class="intro">
-        <h1>{claudeFound ? "Two keys, and one more if you like" : "Three keys"}</h1>
-        <p class="lede">Telly needs a key from each of these. <b>Get a key</b> opens the page that has it. Copy it, come back, and press <b>Paste</b>. Telly checks each one as it arrives.</p>
+        <h1>Accounts</h1>
+        <p class="lede">Each service provides a key. Open its page, copy the key, and paste it here.</p>
       </div>
 
       <section class="card key" aria-label="Jimaku">
         <div class="key-head">
           {@render mark(1, jimakuState)}
-          <span class="what"><b>Jimaku</b><small>Finds Japanese subtitles for each episode. Free.</small></span>
+          <span class="what"><b>Jimaku</b><small>Japanese subtitles. Free.</small></span>
           {#if jimakuState === "ok" && !changing["jimaku.key"]}
-            <span class="took">Jimaku takes this key</span>
+            <span class="took">Key accepted</span>
             <button type="button" class="btn quiet small" onclick={() => (changing["jimaku.key"] = true)}>Change</button>
           {:else if jimakuState === "checking"}
-            <span class="muted">Asking Jimaku about your key…</span>
+            <span class="muted">Checking…</span>
           {/if}
         </div>
         {#if jimakuState === "none" || jimakuState === "bad" || changing["jimaku.key"]}
           {#if jimakuState === "bad"}<p class="err indent">{jimaku}</p>{/if}
           <div class="key-row">
-            <button type="button" class="btn" onclick={() => openLink("https://jimaku.cc/account")}>Get a key</button>
-            <input class="input mono grow" type="password" placeholder="Then paste it here" aria-label="Jimaku API key" bind:value={jimakuKey} onchange={() => setKey("jimaku.key", jimakuKey)} />
+            <button type="button" class="btn" onclick={() => openLink("https://jimaku.cc/account")}>Get Key</button>
+            <input class="input mono grow" type="password" placeholder="Paste here" aria-label="Jimaku API key" bind:value={jimakuKey} onchange={() => setKey("jimaku.key", jimakuKey)} />
             <button type="button" class="btn quiet" onclick={(e) => paste(e, (text) => { jimakuKey = text; setKey("jimaku.key", text); })}>Paste</button>
           </div>
         {/if}
@@ -590,22 +589,22 @@
       <section class="card key" aria-label="AniList">
         <div class="key-head">
           {@render mark(2, anilistState)}
-          <span class="what"><b>AniList</b><small>Puts what you watch on your list, and suggests what to watch next from it. Free.</small></span>
+          <span class="what"><b>AniList</b><small>Updates the watched list and provides recommendations. Free.</small></span>
           {#if anilistState === "ok"}
             <span class="took">Signed in as {str("anilist.user")}</span>
-            <button type="button" class="btn quiet small" onclick={anilistSignOut}>Sign out</button>
+            <button type="button" class="btn quiet small" onclick={anilistSignOut}>Sign Out</button>
           {:else if anilistState === "checking"}
-            <span class="muted">Asking AniList about your token…</span>
+            <span class="muted">Checking…</span>
           {/if}
         </div>
         {#if anilistState === "none" || anilistState === "bad"}
           {#if anilistState === "bad"}<p class="err indent">{anilistError}</p>{/if}
           <div class="key-row">
-            <button type="button" class="btn" onclick={() => openLink(`https://anilist.co/api/v2/oauth/authorize?client_id=${ANILIST_CLIENT_ID}&response_type=token`)}>Get a token</button>
-            <input class="input mono grow" type="password" placeholder="Then paste it here" aria-label="AniList access token" onchange={(e) => anilistSignIn(e.currentTarget.value)} />
+            <button type="button" class="btn" onclick={() => openLink(`https://anilist.co/api/v2/oauth/authorize?client_id=${ANILIST_CLIENT_ID}&response_type=token`)}>Get Token</button>
+            <input class="input mono grow" type="password" placeholder="Paste here" aria-label="AniList access token" onchange={(e) => anilistSignIn(e.currentTarget.value)} />
             <button type="button" class="btn quiet" onclick={(e) => paste(e, anilistSignIn)}>Paste</button>
           </div>
-          <p class="muted indent">AniList shows the token once you approve Telly.</p>
+          <p class="muted indent">AniList shows the token after access is approved.</p>
         {/if}
       </section>
 
@@ -614,64 +613,59 @@
           {@render mark(3, routerState)}
           <span class="what">
             <b>OpenRouter{#if claudeFound}<span class="optional">Optional</span>{/if}</b>
-            <small>
-              Makes subtitles for episodes Jimaku has nothing for, about 4 cents an episode, and nothing until then.
-              {#if claudeFound}Claude Code is on this computer and answers Explain and Previously on, so Telly works without this key: Kanaria on this computer makes those subtitles instead.
-              {:else if claude}Claude Code isn’t on this computer, so it also answers Explain and Previously on.
-              {:else}Telly is looking for Claude Code: with it on this computer, this key is optional.{/if}
-            </small>
+            <small>{claudeFound ? "Generates missing subtitles, about $0.04 per episode." : "Generates missing subtitles, about $0.04 per episode, and provides explanations and recaps."}</small>
           </span>
           {#if routerState === "ok" && !changing["openrouter.key"]}
-            <span class="took">OpenRouter takes this key</span>
+            <span class="took">Key accepted</span>
             <button type="button" class="btn quiet small" onclick={() => (changing["openrouter.key"] = true)}>Change</button>
           {:else if routerState === "checking"}
-            <span class="muted">Asking OpenRouter about your key…</span>
+            <span class="muted">Checking…</span>
           {/if}
         </div>
         {#if routerState === "none" || routerState === "bad" || changing["openrouter.key"]}
           {#if routerState === "bad"}<p class="err indent">{router}</p>{/if}
           <div class="key-row">
-            <button type="button" class="btn" class:quiet={claudeFound} onclick={() => openLink("https://openrouter.ai/settings/keys")}>Get a key</button>
-            <input class="input mono grow" type="password" placeholder="Then paste it here" aria-label="OpenRouter API key" value={str("openrouter.key")} onchange={(e) => setKey("openrouter.key", e.currentTarget.value)} />
+            <button type="button" class="btn" class:quiet={claudeFound} onclick={() => openLink("https://openrouter.ai/settings/keys")}>Get Key</button>
+            <input class="input mono grow" type="password" placeholder="Paste here" aria-label="OpenRouter API key" value={str("openrouter.key")} onchange={(e) => setKey("openrouter.key", e.currentTarget.value)} />
             <button type="button" class="btn quiet" onclick={(e) => paste(e, (text) => setKey("openrouter.key", text))}>Paste</button>
           </div>
         {/if}
       </section>
 
-      <p class="muted">Your keys are kept on this computer, and each goes only to the service it’s for.</p>
+      <p class="muted">The keys are stored on this computer and sent only to their own service.</p>
     {:else if shown === "rest"}
       <div class="intro">
-        <h1>Telly found the rest itself</h1>
-        <p class="lede">It looked for ffmpeg, Anki, your dictionaries and Claude Code, and has {asked ? (asked === 1 ? "one thing" : `${asked} things`) : "nothing"} to ask.</p>
+        <h1>Checks</h1>
+        <p class="lede">{asked ? `${plural(asked, "item")} to complete.` : "Everything needed was found."}</p>
       </div>
 
       {#if noFfmpeg}
         <section class="card ask">
           <div class="q">
-            <h2>Where’s ffmpeg?</h2>
-            <p>Telly plays and converts your rips with it, and can’t find it. Choose ffmpeg.exe (its folder needs ffprobe.exe too).</p>
+            <h2>FFmpeg was not found</h2>
+            <p>It is needed to play and convert videos. FFprobe is needed in the same folder.</p>
           </div>
           <div class="actions">
-            <button type="button" class="btn" onclick={chooseFfmpeg}>Choose ffmpeg.exe…</button>
-            <button type="button" class="btn quiet" onclick={lookAgain}>Look again</button>
+            <button type="button" class="btn" onclick={chooseFfmpeg}>Choose Program…</button>
+            <button type="button" class="btn quiet" onclick={lookAgain}>Search Again</button>
           </div>
         </section>
       {/if}
       {#if anki && (noType || noField.length || noDeck)}
         <section class="card ask">
           <div class="q">
-            <h2>{noType ? "Which note type do your cards use?" : noField.length ? "Which fields does Telly fill?" : "Which deck do new cards go in?"}</h2>
+            <h2>{noType ? "Note Type" : noField.length ? "Card Fields" : "Deck"}</h2>
             <p>
-              {#if noType}Telly expected one called {noteType(settings)}, and your Anki doesn’t have it.
-              {:else if noField.length}{noteType(settings)} has no field of the name Telly expected for {plural(noField.length, "part")} of a card.
-              {:else}Your Anki has no deck called {deck(settings)}.{/if}
+              {#if noType}Anki has no note type called {noteType(settings)}.
+              {:else if noField.length}Select the matching fields of {noteType(settings)}.
+              {:else}Anki has no deck called {deck(settings)}.{/if}
             </p>
           </div>
           <div class="fields">
             {#if noType}
               <label class="field"><span>Note type</span>
                 <select class="input" value="" onchange={(e) => set("anki.noteType", e.currentTarget.value)}>
-                  <option value="" disabled>Choose one</option>
+                  <option value="" disabled>Select…</option>
                   {#each anki.noteTypes as t (t)}<option value={t}>{t}</option>{/each}
                 </select>
               </label>
@@ -679,7 +673,7 @@
             {#each noField as f (f.key)}
               <label class="field"><span>{f.name}</span>
                 <select class="input" value="" onchange={(e) => set(f.key, e.currentTarget.value)}>
-                  <option value="" disabled>Choose its field</option>
+                  <option value="" disabled>Select…</option>
                   {#each anki.fields as name (name)}<option value={name}>{name}</option>{/each}
                 </select>
               </label>
@@ -687,7 +681,7 @@
             {#if noDeck}
               <label class="field"><span>Deck for new cards</span>
                 <select class="input" value="" onchange={(e) => set("anki.deck", e.currentTarget.value)}>
-                  <option value="" disabled>Choose one</option>
+                  <option value="" disabled>Select…</option>
                   {#each anki.decks as d (d)}<option value={d}>{d}</option>{/each}
                 </select>
               </label>
@@ -698,16 +692,16 @@
       {#if noDictionaries}
         <section class="card ask">
           <div class="q">
-            <h2>Where are your dictionaries?</h2>
-            <p>{own?.folder ? `There are no Yomitan dictionaries (.zip files) in ${own.folder}.` : "Telly looks words up in your Yomitan dictionaries (.zip files), and installs every one in the folder you choose."}</p>
+            <h2>Dictionaries</h2>
+            <p>{own?.folder ? `${own.folder} contains no Yomitan dictionaries (.zip files).` : "Select the folder that contains the Yomitan dictionaries (.zip files)."}</p>
           </div>
           <div class="actions">
-            <button type="button" class="btn" onclick={chooseDictionaries}>Choose folder…</button>
+            <button type="button" class="btn" onclick={chooseDictionaries}>Choose Folder…</button>
           </div>
         </section>
       {/if}
 
-      <section class="card" aria-label="What Telly found">
+      <section class="card" aria-label="Checks">
         {#each rest as c (c.id)}
           <div class="row base">
             {@render dot(c.state)}
@@ -716,17 +710,17 @@
           </div>
         {/each}
       </section>
-      <p class="muted">Anything here can be changed later, in Settings.</p>
+      <p class="muted">These settings can be changed later.</p>
     {:else}
       <div class="intro">
-        <h1>{finds.length || reading ? "Here’s what Telly found" : "Nothing to add yet"}</h1>
+        <h1>{finds.length || reading ? "Shows Found" : "No Shows Found"}</h1>
         <p class="lede">
           {#if finds.length}
-            {plural(finds.length, "anime or film", "anime and films")} in your {chosen.length === 1 ? "folder" : `${chosen.length} folders`}. Untick anything you don’t want. You can change a match later, from the show’s own page.
+            {plural(finds.length, "title")}. Matches can be changed later.
           {:else if reading}
-            Telly is still reading your folders.
+            Reading the folders.
           {:else}
-            {chosen.length ? "Telly found no videos it can read in the folders you chose." : "You chose no folders."} <b>Add media…</b> in the Library adds a folder any time.
+            {chosen.length ? "The selected folders contain no videos." : "No folders selected."} Folders can be added later from the library.
           {/if}
         </p>
       </div>
@@ -734,8 +728,8 @@
         <div class="card">
           <div class="row">
             <span class="spin"></span>
-            <span class="what"><span>Still reading <span class="mono">{unread[0]?.path}</span></span><small>{finds.length} found so far{#if unread[0]?.left}, {unread[0].left} to go in this folder{/if}{#if unread.length > 1}, and {plural(unread.length - 1, "more folder")} after it{/if}</small></span>
-            <button type="button" class="btn quiet small" onclick={() => (reading = false)} title="What isn’t read yet isn’t added now.">Stop reading</button>
+            <span class="what"><span>Reading <span class="mono">{unread[0]?.path}</span></span><small>{finds.length} found{#if unread[0]?.left}, {unread[0].left} left{/if}{#if unread.length > 1}, {plural(unread.length - 1, "more folder")}{/if}</small></span>
+            <button type="button" class="btn quiet small" onclick={() => (reading = false)} >Stop</button>
           </div>
         </div>
       {/if}
@@ -745,14 +739,14 @@
           <div class="row">
             <input type="checkbox" bind:checked={f.include} disabled={!!f.error} aria-label="Add {f.name}" />
             <span class="what">
-              <b>{f.error ? `Telly couldn’t ask AniList about ${f.name}` : "Telly isn’t sure which show this is"}</b>
+              <b>{f.error ? `Could not find ${f.name} on AniList` : "Not found on AniList"}</b>
               <span class="mono path">{f.path}</span>
-              <small class:wrong={!!f.error}>{f.error || `Left as it is, it’s added as “${f.name}”, without an AniList entry. ${f.holds}.`}</small>
+              <small class:wrong={!!f.error}>{f.error || `Will be added as “${f.name}”. ${f.holds}.`}</small>
             </span>
             {#if f.error}
-              <button type="button" class="btn quiet" onclick={() => readAgain(f)}>Try again</button>
+              <button type="button" class="btn quiet" onclick={() => readAgain(f)}>Try Again</button>
             {:else if f.scan}
-              <button type="button" class="btn quiet" onclick={() => (choosing = f)}>Choose show…</button>
+              <button type="button" class="btn quiet" onclick={() => (choosing = f)}>Select Show…</button>
             {/if}
           </div>
         </section>
@@ -761,9 +755,9 @@
       {#if matched.length}
         <section class="found">
           <div class="found-head">
-            <h2>Matched on AniList · {matched.length}</h2>
+            <h2>Found on AniList ({matched.length})</h2>
             <span class="grow"></span>
-            <button type="button" class="link-btn" onclick={() => { const on = matched.some((f) => !f.include); for (const f of matched) f.include = on; }}>{matched.some((f) => !f.include) ? "Tick all" : "Untick all"}</button>
+            <button type="button" class="link-btn" onclick={() => { const on = matched.some((f) => !f.include); for (const f of matched) f.include = on; }}>{matched.some((f) => !f.include) ? "Select All" : "Deselect All"}</button>
           </div>
           <div class="grid">
             {#each showAll ? matched : matched.slice(0, FIRST) as f (f.path)}
@@ -779,12 +773,12 @@
             {/each}
           </div>
           {#if !showAll && matched.length > FIRST}
-            <button type="button" class="btn quiet more" onclick={() => (showAll = true)}>Show the other {matched.length - FIRST}</button>
+            <button type="button" class="btn quiet more" onclick={() => (showAll = true)}>Show {matched.length - FIRST} More</button>
           {/if}
         </section>
       {/if}
       {#if failed}
-        <p class="err">{failed} couldn’t be added: why is beside each above. Try again, or open Telly and add {failed === 1 ? "it" : "them"} later with Add media….</p>
+        <p class="err">{failed} could not be added.</p>
       {/if}
     {/if}
   </main>
@@ -792,28 +786,28 @@
   <footer>
     <div class="foot">
       {#if at === 0}
-        <span class="muted grow">Used Telly on another computer? <button type="button" class="link-btn" onclick={() => goto("/settings#backup")}>Restore its backup…</button></span>
-        {#if !chosen.length && !shows}<button type="button" class="link-btn" onclick={() => (at = 1)}>I’ll add my anime later</button>{/if}
-        <button type="button" class="btn big" disabled={!chosen.length && !shows} onclick={() => (at = 1)}>Next: Your keys</button>
+        <span class="muted grow"><button type="button" class="link-btn" onclick={() => goto("/settings#backup")}>Restore Backup…</button></span>
+        {#if !chosen.length && !shows}<button type="button" class="link-btn" onclick={() => (at = 1)}>Skip</button>{/if}
+        <button type="button" class="btn big" disabled={!chosen.length && !shows} onclick={() => (at = 1)}>Next</button>
       {:else if at === 1}
         <button type="button" class="btn quiet big" onclick={() => (at = 0)}>Back</button>
-        <span class="muted grow right">{keysDone ? "All checked." : `${keysChecked} of ${keysNeeded} checked. ${toGo} to go.`}</span>
-        <button type="button" class="btn big" disabled={!keysDone} onclick={() => (at = 2)}>Next: The rest</button>
+        <span class="muted grow right">{keysDone ? "" : `${keysChecked} of ${keysNeeded} done`}</span>
+        <button type="button" class="btn big" disabled={!keysDone} onclick={() => (at = 2)}>Next</button>
       {:else if at === 2}
         <button type="button" class="btn quiet big" onclick={() => (at = 1)}>Back</button>
-        <button type="button" class="btn quiet big" onclick={checkAgain}>Check again</button>
+        <button type="button" class="btn quiet big" onclick={checkAgain}>Check Again</button>
         <span class="grow"></span>
-        <button type="button" class="btn big" onclick={() => (at = 3)}>Next: Your library</button>
+        <button type="button" class="btn big" onclick={() => (at = 3)}>Next</button>
       {:else}
         <button type="button" class="btn quiet big" disabled={!!adding} onclick={() => (at = 2)}>Back</button>
-        <span class="muted grow right">{toAdd.length ? "Telly gets each one ready in the background, next episode first." : ""}</span>
-        {#if failed}<button type="button" class="btn quiet big" onclick={finish}>Open Telly</button>{/if}
+        <span class="muted grow right">{toAdd.length ? "" : ""}</span>
+        {#if failed}<button type="button" class="btn quiet big" onclick={finish}>Finish</button>{/if}
         {#if adding}
           <button type="button" class="btn big" disabled>Adding {Math.min(adding.done + 1, adding.of)} of {adding.of}…</button>
         {:else if toAdd.length}
-          <button type="button" class="btn big" disabled={reading} onclick={addAll} title={reading ? "Telly is still reading your folders" : undefined}>Add {toAdd.length > 1 && toAdd.length === finds.filter((f) => !f.added).length ? `all ${toAdd.length}` : toAdd.length} and open Telly</button>
+          <button type="button" class="btn big" disabled={reading} onclick={addAll} >Add {plural(toAdd.length, "Show")}</button>
         {:else}
-          <button type="button" class="btn big" disabled={reading} onclick={async () => { await settle(); finish(); }}>Open Telly</button>
+          <button type="button" class="btn big" disabled={reading} onclick={async () => { await settle(); finish(); }}>Finish</button>
         {/if}
       {/if}
     </div>
@@ -833,16 +827,15 @@
   .step { display: inline-flex; align-items: center; gap: 8px; min-height: 38px; padding: 0 12px; border: 0; border-radius: 6px; background: none; font: 500 13.5px/1.2 var(--font-ui); color: var(--ink-2); cursor: pointer; }
   .step:hover:not(:disabled) { background: var(--sunk); color: var(--ink); }
   .step:disabled { cursor: default; opacity: .55; }
-  .step[aria-current="step"] { background: var(--sunk); color: var(--ink); font-weight: 600; }
+  .step[aria-current="step"] { background: var(--tint-bg); color: var(--tint-ink); font-weight: 600; }
   .n { display: grid; place-items: center; width: 22px; height: 22px; box-sizing: border-box; border-radius: 50%; border: 1px solid var(--ink-3); font: 700 12px/1 var(--font-ui); }
   .n.done { border-color: var(--ok); color: var(--ok); }
   .n :global(svg) { width: 13px; height: 13px; }
   .step[aria-current="step"] .n { background: var(--btn); border-color: var(--btn); color: var(--btn-ink); }
   main { flex: 1; width: 100%; max-width: 840px; box-sizing: border-box; margin: 0 auto; padding: 48px 32px 32px; display: grid; gap: 20px; align-content: start; }
   .intro { display: grid; gap: 8px; }
-  h1 { font: 600 34px/1.15 var(--font-display); }
+  h1 { font: 700 28px/1.2 var(--font-ui); }
   .lede { color: var(--ink-2); font-size: 15px; max-width: 64ch; }
-  .lede b { color: var(--ink); font-weight: 600; }
   .muted { color: var(--ink-2); font-size: 13px; }
   .right { text-align: right; }
   .drop { display: grid; justify-items: center; gap: 12px; padding: 30px 24px; border: 1.5px dashed var(--rule-2); border-radius: 12px; text-align: center; }
@@ -851,7 +844,7 @@
   .drop-ic { display: grid; color: var(--ink-2); }
   .drop-ic :global(svg) { width: 34px; height: 34px; stroke-width: 1.2; }
   .btn.big { height: 44px; padding: 0 20px; font-size: 14.5px; }
-  .card { border: 1px solid var(--rule); border-radius: 10px; background: var(--surface); }
+  .card { border: 1px solid transparent; border-radius: var(--card); background: var(--surface); }
   .card.ask { display: grid; gap: 14px; padding: 18px; border-color: var(--ink-3); }
   .card.flag { border-color: var(--warn-dot); }
   .q { display: grid; gap: 3px; }
@@ -864,7 +857,7 @@
   .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 13px 18px; }
   .row + .row { border-top: 1px solid var(--rule); }
   .row.base { align-items: baseline; }
-  .row > input[type="checkbox"], .item > input { width: 16px; height: 16px; margin: 0; accent-color: var(--ink); flex: none; }
+  .row > input[type="checkbox"], .item > input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); flex: none; }
   .what { flex: 1 1 300px; display: grid; gap: 2px; min-width: 0; }
   .what b { font-weight: 600; }
   .what small { font-size: 13px; color: var(--ink-2); }
@@ -910,4 +903,5 @@
   .more { justify-self: start; }
   footer { border-top: 1px solid var(--rule); }
   .foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; max-width: 840px; box-sizing: border-box; margin: 0 auto; padding: 16px 32px; }
+  .card .input, .card .btn.quiet { background: var(--sunk); }
 </style>

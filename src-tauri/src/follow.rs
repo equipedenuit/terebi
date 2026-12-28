@@ -310,7 +310,7 @@ fn complete(backend: &Backend, show: &Show) -> bool {
 
 /// Follows a show, or stops. Following looks for its new episodes at once, and returns what that came to.
 pub fn set(backend: &Arc<Backend>, show: i64, on: bool) -> Result<Value> {
-    let found = backend.db.show(show)?.ok_or_else(|| anyhow::anyhow!("That show isn’t in Telly any more"))?;
+    let found = backend.db.show(show)?.ok_or_else(|| anyhow::anyhow!("The show is no longer in the library"))?;
     if !on {
         backend.db.set_setting(&setting(show), &Value::Null)?;
         backend.db.set_setting(&got_setting(show), &Value::Null)?;

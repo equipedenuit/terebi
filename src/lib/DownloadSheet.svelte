@@ -3,6 +3,7 @@
   import { call, errorText, type Anime, type DownloadPlan, type Release } from "./api";
   import { plural } from "./format";
   import Icon from "./Icon.svelte";
+  import { onPhone } from "./phone";
 
   /** `onstarted` is told the folder the release is downloading into. */
   let { release, onclose, onstarted }: { release: Release; onclose: () => void; onstarted: (folder: string) => void } = $props();
@@ -94,20 +95,20 @@
     }
   }
 
-  const FORMATS: Record<string, string> = { TV: "TV", TV_SHORT: "TV short", MOVIE: "Movie", SPECIAL: "Special", OVA: "OVA", ONA: "ONA", MUSIC: "Music" };
+  const FORMATS: Record<string, string> = { TV: "TV", TV_SHORT: "Short series", MOVIE: "Movie", SPECIAL: "Special", OVA: "OVA", ONA: "ONA", MUSIC: "Music" };
 
   function meta(a: Anime): string {
     const count = a.format !== "MOVIE" && a.episodes ? plural(a.episodes, "episode") : "";
-    return [FORMATS[a.format] ?? a.format.replace("_", " "), a.year ? String(a.year) : "", count].filter(Boolean).join(" · ");
+    return [FORMATS[a.format] ?? a.format.replace("_", " "), a.year ? String(a.year) : "", count].filter(Boolean).join(", ");
   }
 
   /** What happens to it once it's down. */
   const after = $derived.by(() => {
     const to = chosen ? plan?.to : null;
-    if (!to) return "It goes in the downloads folder, and Processing offers it to add once it’s down.";
-    if (to.show !== null) return "More of a show in your library. Each episode joins it as it finishes.";
-    if (!to.joins) return "This release holds several seasons or movies. Processing offers them to add once it’s down.";
-    return "Added to the library when its first file finishes.";
+    if (!to) return "After the download, it can be added to the library from Downloads.";
+    if (to.show !== null) return "Added to a show in the library.";
+    if (!to.joins) return "Several seasons or movies. After the download, they can be added to the library from Downloads.";
+    return "Added to the library when the first file is complete.";
   });
   /** Whether there's no library for a new show to go in. */
   const noLibrary = $derived(!!chosen && !!plan && plan.to.show === null && !plan.libraries.length);
@@ -116,12 +117,12 @@
 <div class="modal-bg" role="presentation" onclick={(e) => e.target === e.currentTarget && phase !== "starting" && onclose()}>
   <div class="sheet" role="dialog" aria-modal="true" aria-label="Download">
     {#if phase === "finding"}
-      <div class="busy"><span class="spin"></span><span>Finding <span class="mono">{release.title}</span> on AniList…</span></div>
+      <div class="busy"><span class="spin"></span><span>Searching AniList…</span></div>
     {:else if phase === "starting"}
       <div class="busy"><span class="spin"></span><span>Starting…</span></div>
     {:else if phase === "search"}
       <div class="head-text">
-        <span class="kicker">Which show is it?</span>
+        <span class="kicker">Select Show</span>
         <form class="searchrow" onsubmit={(e) => { e.preventDefault(); search(); }}>
           <input class="input grow" bind:value={query} placeholder="Search AniList" aria-label="Search AniList" />
           <button type="submit" class="btn" disabled={searching}>{searching ? "Searching…" : "Search"}</button>
@@ -132,34 +133,34 @@
           <button type="button" class="result" class:on={chosen?.id === a.id} onclick={() => pick(a)}>
             {#if a.cover}<img src={a.cover} alt="" />{:else}<span class="noimg"></span>{/if}
             <span class="r-body">
-              <span class="r-jp" lang="ja">{a.native || a.romaji}</span>
-              <span class="r-en">{a.english || a.romaji}</span>
+              <span class="r-jp">{a.english || a.romaji}</span>
+              <span class="r-en" lang="ja">{a.native}</span>
               <span class="r-meta">{meta(a)}</span>
             </span>
           </button>
         {:else}
-          <p class="sheet-note">{searched ? `Nothing found for “${searched}”. Try another name.` : "Nothing found yet. Try another name."}</p>
+          <p class="sheet-note">{searched ? `No results for “${searched}”.` : "No results."}</p>
         {/each}
       </div>
       {#if error}<p class="err">{error}</p>{/if}
       <div class="sheet-foot">
-        <button type="button" class="btn quiet" onclick={() => pick(null)}>Download without AniList</button>
+        <button type="button" class="btn quiet" onclick={() => pick(null)}>Download Without AniList</button>
         <button type="button" class="btn quiet" onclick={() => (phase = "match")}>Back</button>
       </div>
     {:else}
       <div class="sheet-head">
         {#if chosen?.cover}<img class="poster" src={chosen.cover} alt="" />{:else}<span class="poster none"></span>{/if}
         <div class="head-text">
-          <span class="kicker">{chosen ? "Is this the show?" : "Not matched on AniList"}</span>
+          <span class="kicker">{chosen ? "Match on AniList" : "Not found on AniList"}</span>
           {#if chosen}
-            <h3 lang="ja">{chosen.native || chosen.romaji}</h3>
-            <p>{chosen.english || chosen.romaji} · {meta(chosen)}</p>
+            <h3>{chosen.english || chosen.romaji}</h3>
+            <p>{meta(chosen)}</p>
           {:else}
             <h3>{release.title}</h3>
           {/if}
           <p class="folder mono">{chosen ? release.title : release.size}</p>
         </div>
-        <button type="button" class="link-btn" onclick={openSearch}>{chosen ? "Choose another show" : "Find it on AniList"}</button>
+        <button type="button" class="link-btn" onclick={openSearch}>{chosen ? "Change…" : "Search AniList…"}</button>
       </div>
       {#if chosen && plan}
         <div class="where">
@@ -171,12 +172,12 @@
               </select>
             </label>
           {/if}
-          <p class="row"><span>Goes in</span> <span class="mono">{plan.to.folder}</span></p>
+          {#if !onPhone}<p class="row"><span>Folder</span> <span class="mono">{plan.to.folder}</span></p>{/if}
         </div>
       {/if}
       <p class="sheet-note">
         {after}
-        {#if noLibrary}<a href="/settings#libraries" class="link-btn">Add a library</a> to have it sorted into your library.{/if}
+        {#if noLibrary && !onPhone}<a href="/settings#libraries" class="link-btn">Add a library</a> for automatic sorting.{/if}
       </p>
       {#if error}<p class="err">{error}</p>{/if}
       <div class="sheet-foot">
@@ -188,14 +189,15 @@
 </div>
 
 <style>
+  .sheet .input, .sheet .btn.quiet { background: var(--sunk); }
   .busy { display: flex; align-items: center; gap: 12px; padding: 20px 4px; color: var(--ink-2); overflow-wrap: anywhere; }
   .kicker { font-size: 12.5px; color: var(--ink-3); }
   .head-text { display: grid; gap: 4px; min-width: 0; }
-  .head-text h3 { font: 800 25px/1.2 var(--font-jp-title); margin: 2px 0; overflow-wrap: anywhere; }
+  .head-text h3 { font: 700 21px/1.25 var(--font-ui); margin: 2px 0; overflow-wrap: anywhere; }
   .head-text p { font-size: 13.5px; color: var(--ink-2); }
   .folder { font-size: 12px; color: var(--ink-3) !important; overflow-wrap: anywhere; }
   .sheet-head { display: grid; grid-template-columns: 86px minmax(0, 1fr) auto; gap: 18px; align-items: center; }
-  .poster { width: 86px; aspect-ratio: 135 / 190; object-fit: cover; border-radius: 3px; box-shadow: 0 12px 22px -14px rgba(0, 0, 0, .6); background: var(--sunk); }
+  .poster { width: 86px; aspect-ratio: 135 / 190; object-fit: cover; border-radius: 8px; background: var(--sunk); }
   .poster.none { display: block; }
   .where { display: grid; gap: 12px; padding: 12px 0; border-block: 1px solid var(--rule); font-size: 13px; color: var(--ink-2); }
   .where .row { display: grid; gap: 4px; }
@@ -205,10 +207,15 @@
   .results { display: grid; gap: 4px; max-height: 420px; overflow: auto; }
   .result { all: unset; display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 12px; align-items: center; padding: 6px; border-radius: 6px; cursor: pointer; }
   .result:hover, .result.on { background: var(--sunk); }
-  .result:focus-visible { outline: 2px solid var(--ink); }
+  .result:focus-visible { outline: 2px solid var(--accent); }
   .result img, .result .noimg { width: 46px; aspect-ratio: 135 / 190; object-fit: cover; border-radius: 2px; background: var(--sunk); display: block; }
   .r-body { display: grid; gap: 2px; min-width: 0; }
-  .r-jp { font: 800 15px/1.25 var(--font-jp-title); }
+  .r-jp { font: 700 14.5px/1.3 var(--font-ui); }
   .r-en { font-size: 13px; }
   .r-meta { font-size: 12px; color: var(--ink-3); }
+  @media (max-width: 599px) {
+    .sheet-head { grid-template-columns: 70px minmax(0, 1fr); }
+    .poster { width: 70px; }
+    .sheet-head .link-btn { grid-column: 2; justify-self: start; }
+  }
 </style>

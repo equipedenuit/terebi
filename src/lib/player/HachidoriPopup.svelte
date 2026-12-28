@@ -74,7 +74,7 @@
     const button = document.createElement("button");
     button.type = "button";
     button.className = "gsm-hoshidicts-mine-button";
-    button.title = "Add a card for this word";
+    button.title = "Add Card";
     button.setAttribute("aria-label", button.title);
     const icon = document.createElement("span");
     icon.className = "gsm-hoshidicts-mine-icon hd-icon";
@@ -116,7 +116,7 @@
       dictionaryTabGroups: [],
       popupImageSources: null,
       async resolveMedia() {
-        throw new Error("Dictionary pictures aren't shown in Telly yet.");
+        throw new Error("Dictionary pictures are not supported.");
       },
     });
     positionPopup();

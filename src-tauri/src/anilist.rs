@@ -118,7 +118,7 @@ fn query_as(q: &str, variables: Value, token: Option<&str>) -> Result<Value> {
     if let Some(token) = token {
         request = request.header("Authorization", format!("Bearer {token}"));
     }
-    let mut response = request.send_json(&body).map_err(|e| anyhow!("AniList isn’t reachable ({e})"))?;
+    let mut response = request.send_json(&body).map_err(|e| anyhow!("AniList is not reachable ({e})"))?;
     let status = response.status().as_u16();
     if status == 429 {
         return Err(anyhow!("AniList asked Telly to slow down. Try again in a minute."));
@@ -161,7 +161,7 @@ pub fn query_patiently(q: &str, variables: Value) -> Result<Value> {
             .header("User-Agent", USER_AGENT)
             .header("Accept", "application/json")
             .send_json(&body)
-            .map_err(|e| anyhow!("AniList isn’t reachable ({e})"))?;
+            .map_err(|e| anyhow!("AniList is not reachable ({e})"))?;
         if response.status().as_u16() == 429 {
             let wait = response.headers().get("retry-after").and_then(|v| v.to_str().ok()).and_then(|v| v.trim().parse::<u64>().ok());
             std::thread::sleep(Duration::from_secs(wait.unwrap_or(5 << attempt).clamp(2, 90)));

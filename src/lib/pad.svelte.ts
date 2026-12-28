@@ -231,7 +231,7 @@ const page: PadListener = {
     const way = wayOf(button);
     if (way) move(way);
     else if (button === "a") pressIt();
-    else if (button === "b" && location.pathname !== "/phone") history.back();
+    else if (button === "b" && location.pathname !== "/") history.back();
     return true;
   },
   scroll(by) {

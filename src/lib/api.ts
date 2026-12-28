@@ -2,11 +2,25 @@
 // Tauri; in an ordinary browser (development), through the dev server
 // (npm run devserver -- <data dir>), which runs the same backend.
 import { invoke } from "@tauri-apps/api/core";
+import { onPhone } from "./phone";
 
 export const inTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
-const DEV_SERVER = "http://127.0.0.1:1430";
+const DEV_SERVER = import.meta.env.VITE_DEV_SERVER ?? "http://127.0.0.1:1430";
+
+/** What a page on the phone asks of the PC (phone.rs `PC_COMMANDS`); the phone's own backend answers the rest. */
+const ON_PC = new Set([
+  "library", "show", "showAbout", "activity", "queue", "searchAnilist", "searchNyaa", "everyEpisode", "placeDownload", "download",
+  "downloads", "pauseDownload", "removeDownload", "follow", "searchShows", "searchPicks", "recommendations", "chartPage",
+  "hideRecommendation", "unhideRecommendation", "stats", "showStats", "markWatched", "retrySubs",
+  "planned", "addPlanned", "removePlanned",
+]);
 
 export async function call<T>(cmd: string, args: Record<string, unknown> = {}): Promise<T> {
+  if (onPhone && ON_PC.has(cmd)) return here<T>("pc", { cmd, args });
+  return here<T>(cmd, args);
+}
+
+async function here<T>(cmd: string, args: Record<string, unknown>): Promise<T> {
   if (inTauri) return invoke<T>("call", { cmd, args });
   const response = await fetch(DEV_SERVER + "/call", {
     method: "POST",
@@ -101,9 +115,13 @@ export interface NextUp {
   ready: boolean;
   mediaState: string;
   mediaProgress: number;
+  /** On the phone: whether the phone has it. */
+  onPhone?: boolean;
 }
 
 export interface ShowCard extends Show {
+  /** On the phone: how many of its episodes the phone has, and how many are coming. */
+  phone?: { ready: number; getting: number };
   cover: string;
   /** The cover is a frame from the video: the title is drawn over it. */
   coverCaption: boolean;
@@ -249,6 +267,8 @@ export interface EpisodeRow extends Episode {
   isNext: boolean;
   /** Uses of words in the episode, and how many are of words on cards studied in Anki. */
   words: { uses: number; known: number } | null;
+  /** On the phone: whether the phone has it, or how getting it from the PC is going. */
+  phone?: { state: "none" | "waiting" | "making" | "copying" | "ready" | "failed"; progress: number; error: string };
 }
 
 /** What was watched and mined on a day (YYYY-MM-DD, local time). */
@@ -811,6 +831,12 @@ export interface Pick extends Anime {
   standing: string;
 }
 
+/** An anime added to the library without episodes (planned.rs). */
+export interface Planned extends Pick {
+  /** Unix milliseconds. */
+  addedAt: number;
+}
+
 /** Why a pick is left out: seen elsewhere and liked, seen and not liked, or not for you. */
 export type Verdict = "liked" | "disliked" | "notForMe";
 
@@ -965,6 +991,11 @@ export async function setWindowTitle(title: string): Promise<void> {
   if (!inTauri) return;
   const { getCurrentWindow } = await import("@tauri-apps/api/window");
   await getCurrentWindow().setTitle(title);
+}
+
+/** On the phone: Android keeps Telly running with the screen off while episodes come from the PC, or no longer. */
+export async function keepRunning(on: boolean): Promise<void> {
+  if (inTauri) await invoke("plugin:telly|getting", { on });
 }
 
 export async function setFullscreen(on: boolean): Promise<void> {

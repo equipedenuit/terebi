@@ -677,12 +677,14 @@ impl Backend {
         // The PC and the phone each send what was played on them.
         crate::michi::start(self.clone());
         // The phone plays what it got from the PC: the PC does the rest.
-        #[cfg(target_os = "android")]
-        {
+        // TELLY_PHONE: the dev server is a phone.
+        if cfg!(target_os = "android") || std::env::var_os("TELLY_PHONE").is_some() {
             crate::phone::start_getting(self.clone());
+            crate::phone::start_following(self.clone());
             crate::lookups::start(self.clone());
             search::start(self.clone());
-            crate::update::start(self.clone());
+            #[cfg(not(target_os = "android"))]
+            return;
         }
         // A PC built with Hoshidicts (Linux, where Hachidori can't run) looks words up itself.
         #[cfg(all(telly_lookups, not(target_os = "android")))]
@@ -700,7 +702,6 @@ impl Backend {
             std::thread::Builder::new().name("telly-cards".into()).spawn(move || cards::worker(&for_cards)).ok();
             torrents::start(backend.clone());
             follow::start(backend.clone());
-            crate::update::start(backend.clone());
             backend.watch_folders();
             backend.fill_covers();
             series::gather(&backend);
@@ -780,7 +781,7 @@ impl Backend {
     fn set_media_folder(self: &Arc<Self>, folder: Option<String>) -> Result<Value> {
         let folder = folder.map(|f| f.trim().to_string()).filter(|f| !f.is_empty());
         if let Some(folder) = &folder {
-            std::fs::create_dir_all(folder).map_err(|e| anyhow!("Telly can’t use {folder}: {e}. Choose another folder."))?;
+            std::fs::create_dir_all(folder).map_err(|e| anyhow!("{folder} cannot be used: {e}. Select another folder."))?;
         }
         let before = self.media_dir();
         forget_space_used();
@@ -1078,7 +1079,7 @@ impl Backend {
             ("media", "Getting the video ready".to_string()),
             ("subs", "Finding subtitles".into()),
             ("listen", format!("Making subtitles with {maker}")),
-            ("catch up", "Catching up the seek bar’s pictures and English lines".into()),
+            ("catch up", "Creating previews".into()),
         ];
         let mut waiting: Vec<Waiting> = kinds
             .into_iter()
@@ -1138,7 +1139,7 @@ impl Backend {
     /// What AniList (or TMDB, for a show AniList doesn't know) says a show is
     /// about, asked for once per entry and kept ("" for a show without one).
     fn show_about(&self, id: i64) -> Result<String> {
-        let show = self.db.show(id)?.ok_or_else(|| anyhow!("That show isn’t in Telly any more"))?;
+        let show = self.db.show(id)?.ok_or_else(|| anyhow!("The show is no longer in the library"))?;
         if let (None, Some(tmdb_id)) = (show.anilist_id, &show.tmdb_id) {
             let key = format!("tmdb.about.{tmdb_id}");
             if let Some(Value::String(text)) = self.db.setting(&key)? {
@@ -1159,7 +1160,7 @@ impl Backend {
     }
 
     fn show_view(&self, id: i64) -> Result<Value> {
-        let show = self.db.show(id)?.ok_or_else(|| anyhow!("That show isn’t in Telly any more"))?;
+        let show = self.db.show(id)?.ok_or_else(|| anyhow!("The show is no longer in the library"))?;
         let cards_by_show = self.db.cards_per_show().unwrap_or_default();
         let episodes = self.db.episodes(id)?;
         let next_id = jobs::next_episode(&episodes).map(|e| e.id);
@@ -1392,7 +1393,7 @@ impl Backend {
     }
 
     fn episode_or_err(&self, id: i64) -> Result<Episode> {
-        self.db.episode(id)?.ok_or_else(|| anyhow!("That episode isn’t in Telly any more"))
+        self.db.episode(id)?.ok_or_else(|| anyhow!("The episode is no longer in the library"))
     }
 
     /// Answers one of the UI's requests.
@@ -1571,7 +1572,7 @@ impl Backend {
                 match arg::<Option<i64>>(&args, "id")? {
                     // One being found now would get a second worker.
                     Some(id) if self.db.episode(id)?.is_some_and(|e| e.subs_state == "working") => {
-                        return Err(anyhow!("Telly is finding this episode’s subtitles right now. Ask again once it’s done."));
+                        return Err(anyhow!("The subtitles of this episode are still being searched."));
                     }
                     Some(id) => self.db.set_subs_state(id, "pending", "")?,
                     None => {
@@ -1627,7 +1628,7 @@ impl Backend {
                 Ok(names::status(self))
             }
             "showNames" => {
-                let show = self.db.show(arg(&args, "id")?)?.ok_or_else(|| anyhow!("That show isn’t in Telly any more"))?;
+                let show = self.db.show(arg(&args, "id")?)?.ok_or_else(|| anyhow!("The show is no longer in the library"))?;
                 to_value(names::show_names(self, &show))
             }
             "wordShares" => {
@@ -1677,6 +1678,9 @@ impl Backend {
                 recommend::unhide(self, arg(&args, "id")?)?;
                 Ok(json!({}))
             }
+            "planned" => to_value(crate::planned::list(self)?),
+            "addPlanned" => to_value(crate::planned::add(self, arg(&args, "pick")?)?),
+            "removePlanned" => to_value(crate::planned::remove(self, arg(&args, "id")?)?),
             "ankiFields" => {
                 let url = cards::anki_url(self);
                 let model: String = arg(&args, "model")?;
@@ -1750,6 +1754,15 @@ impl Backend {
             "forgetPhone" => crate::phone::forget_phone(self, &arg::<String>(&args, "id")?),
             "phoneState" => Ok(crate::phone::state(self)),
             "phoneFind" => crate::phone::find(),
+            "phoneConnect" => crate::phone::connect(self, arg::<Option<String>>(&args, "address")?.as_deref()),
+            "pc" => {
+                let (cmd, mut asked) = (arg::<String>(&args, "cmd")?, args["args"].clone());
+                // The tag is of what the phone shows, which isn't all the PC's.
+                let tag = asked.as_object_mut().and_then(|a| a.remove("tag"));
+                let answer = crate::phone::pc_call(self, &cmd, &asked)?;
+                Ok(if cmd == "library" || cmd == "show" { tagged(answer, &json!({ "tag": tag })) } else { answer })
+            }
+            "phonePlays" => crate::phone::set_plays(self, arg(&args, "plays")?),
             "phonePair" => crate::phone::pair_with(self, &arg::<String>(&args, "address")?, &arg::<String>(&args, "code")?),
             "phoneUnpair" => crate::phone::unpair(self),
             "phonePcLibrary" => crate::phone::pc_library(self),
@@ -1860,6 +1873,9 @@ impl Backend {
             ["picture", id, n] => return search::picture(self, id.parse().map_err(|_| anyhow!("bad episode"))?, n.parse().map_err(|_| anyhow!("bad picture"))?).map(Located::Reply),
             ["cover", id] => {
                 let id = id.parse().map_err(|_| anyhow!("bad show"))?;
+                if !self.small_cover_path(id).is_file() && !self.cover_path(id).is_file() {
+                    crate::phone::get_cover(self, id);
+                }
                 // The cover as fetched, for the moments before its small copy is made.
                 Some(self.small_cover_path(id)).filter(|small| small.is_file()).unwrap_or_else(|| self.cover_path(id))
             }

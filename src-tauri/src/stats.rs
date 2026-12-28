@@ -114,7 +114,7 @@ pub fn overview(backend: &Backend) -> Result<Value> {
 /// A show's own page in Stats: its card and finishes, what played each day,
 /// each episode's share of known words, and the cards mined from it.
 pub fn show(backend: &Backend, id: i64) -> Result<Value> {
-    let show = backend.db.show(id)?.ok_or_else(|| anyhow!("That show isn’t in Telly any more"))?;
+    let show = backend.db.show(id)?.ok_or_else(|| anyhow!("The show is no longer in the library"))?;
     let episodes = backend.db.episodes(id)?;
     let scores = backend.db.word_scores().unwrap_or_default();
     let rows: Vec<Value> = episodes

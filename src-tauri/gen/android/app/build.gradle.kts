@@ -25,7 +25,7 @@ val keystoreProperties = Properties().apply {
 }
 
 android {
-    compileSdk = 37
+    compileSdk = 36
     signingConfigs {
         if (keystoreProperties.containsKey("storeFile")) {
             create("release") {
@@ -39,9 +39,11 @@ android {
     namespace = "com.telly.player"
     defaultConfig {
         manifestPlaceholders["usesCleartextTraffic"] = "false"
-        applicationId = "com.telly.player"
+        // Its own id: it installs beside the official Telly, which is signed with another key.
+        applicationId = "com.telly.player.fork"
         minSdk = 24
-        targetSdk = 37
+        // Android 17 (37) asks for a permission of its own to reach devices on the local network.
+        targetSdk = 36
         versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()
         versionName = tauriProperties.getProperty("tauri.android.versionName", "1.0")
     }

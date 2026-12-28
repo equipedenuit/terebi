@@ -23,8 +23,8 @@ describe("how Telly writes times, sizes and counts", () => {
 
 describe("what a subtitle state's tooltip says", () => {
   it("names the file, not how it was synced", () => {
-    expect(subsHelp("synced", "shifted +1.2 s · matched to the speech", "Show - 01.srt", "Kanaria")).toBe("Synced: the lines fit this video. Show - 01.srt");
-    expect(subsHelp("synced", "beside the rip · as it is", "Show - 01.ja.srt", "Kanaria")).toBe("Your subtitle file beside the rip, used as it is. Show - 01.ja.srt");
+    expect(subsHelp("synced", "shifted +1.2 s · matched to the speech", "Show - 01.srt", "Kanaria")).toBe("Synced: Show - 01.srt");
+    expect(subsHelp("synced", "beside the rip · as it is", "Show - 01.ja.srt", "Kanaria")).toBe("Subtitle file in the folder of the video: Show - 01.ja.srt");
     expect(subsHelp("check", "shifted +4.2 s · matched to the speech", "Show - 01.srt", "Kanaria")).not.toContain("matched to");
   });
 

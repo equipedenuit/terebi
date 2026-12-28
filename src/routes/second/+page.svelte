@@ -92,7 +92,7 @@
       <b>{shows.playing?.title ?? "Telly"}</b>
       {#if shows.playing?.episode}<span>{shows.playing.episode}</span>{/if}
     </span>
-    <button type="button" class="ibtn" aria-label="Put this screen away" title="Put this screen away until Telly is opened again" onclick={() => android()?.close()}><Icon name="x" /></button>
+    <button type="button" class="ibtn" aria-label="Close" title="Close" onclick={() => android()?.close()}><Icon name="x" /></button>
   </header>
 
   {#if shows.playing && shows.look}
@@ -137,7 +137,7 @@
       {/each}
     </ul>
   {:else}
-    <p class="hint">The lines of what you’re watching show here.</p>
+    <p class="hint">Subtitles are shown here during playback.</p>
   {/if}
 </div>
 

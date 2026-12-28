@@ -37,16 +37,16 @@ const most = (of: (a: AnimeCard) => number | null) => (a: AnimeCard) => {
 
 /** The orders, as the Filter lists them; the first is the usual one. */
 export const SORTS: Sort[] = [
-  // The anime whose newest part was added last comes first.
+  // What was watched last comes first, then what was added last.
+  { id: "watched", label: "Last watched", orders: ["Latest", "Oldest"], by: most((a) => lastWatched(a) || null) },
   { id: "added", label: "Recently added", orders: ["Newest", "Oldest"], by: most(addedOf) },
-  { id: "watched", label: "Last watched", orders: ["Latest", "Longest ago"], by: most((a) => lastWatched(a) || null) },
   { id: "name", label: "Name", orders: ["A to Z", "Z to A"] },
   // By the year its first part came out.
   { id: "released", label: "Released", orders: ["Newest", "Oldest"], by: most((a) => a.parts[0].year || null) },
   { id: "known", label: "Words known", orders: ["Most", "Least"], by: most(knownOf) },
   { id: "episodes", label: "Episodes", orders: ["Fewest", "Most"], by: episodesOf },
   { id: "progress", label: "Progress", orders: ["Most watched", "Least watched"], by: most(watchedOf) },
-  { id: "cards", label: "Cards made", orders: ["Most", "Fewest"], by: most((a) => sum(a, (p) => p.cards)) },
+  { id: "cards", label: "Cards", orders: ["Most", "Fewest"], by: most((a) => sum(a, (p) => p.cards)) },
 ];
 
 /** The statuses, as the Filter lists them. */
@@ -150,7 +150,7 @@ export function listed(shows: AnimeCard[], l: Listing, names: string[]): AnimeCa
   if (!by) return kept.sort((a, b) => way * byName(a, b));
   return kept.sort((a, b) => {
     const [x, y] = [by(a), by(b)];
-    if (x === null || y === null) return (x === null ? 1 : 0) - (y === null ? 1 : 0) || byName(a, b);
+    if (x === null || y === null) return (x === null ? 1 : 0) - (y === null ? 1 : 0) || (l.sort.id === "watched" ? addedOf(b) - addedOf(a) : 0) || byName(a, b);
     return way * (x - y) || byName(a, b);
   });
 }

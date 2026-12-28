@@ -168,7 +168,7 @@ pub fn set(backend: &Backend, address: Option<String>, on: Option<bool>) -> Resu
     let after = address.unwrap_or_else(|| before.clone());
     let ready = !after.is_empty();
     if on == Some(true) && !ready {
-        bail!("Enter Michi’s address first.");
+        bail!("Enter the address of Michi first.");
     }
     backend.michi.change(|kept| {
         if after != before {
@@ -201,7 +201,7 @@ pub fn send_now(backend: &Backend) -> Result<Value> {
 pub fn test(backend: &Backend) -> Result<Value> {
     let address = lock(&backend.michi.kept).address.clone();
     if address.is_empty() {
-        bail!("Enter Michi’s address first.");
+        bail!("Enter the address of Michi first.");
     }
     let failed = |t: Trouble| anyhow!("{}", t.text);
     ask(&address, "/health", None, "db").map_err(failed)?;
@@ -214,8 +214,8 @@ pub fn test(backend: &Backend) -> Result<Value> {
         backend.michi.look_again(false);
     }
     Ok(json!({ "text": match has {
-        Some(has) => format!("Michi answered. From Telly it has {}", short(has)),
-        None => "Michi answered. It has nothing from Telly yet.".into(),
+        Some(has) => format!("Connected. Data from Telly: {}", short(has)),
+        None => "Connected. No data from Telly yet.".into(),
     } }))
 }
 
@@ -919,10 +919,10 @@ mod tests {
         // Testing asks whether it's Michi, then what it has.
         *lock(&michi.instead) = None;
         lock(&michi.asked).clear();
-        assert_eq!(test(&backend).unwrap()["text"], "Michi answered. It has nothing from Telly yet.");
+        assert_eq!(test(&backend).unwrap()["text"], "Connected. No data from Telly yet.");
         assert_eq!(*lock(&michi.asked), [("/api/v1/health".to_string(), 0), ("/api/v1/ingest/status".to_string(), 0)]);
         look(&backend);
-        assert_eq!(test(&backend).unwrap()["text"], "Michi answered. From Telly it has 1 entry on 1 day.");
+        assert_eq!(test(&backend).unwrap()["text"], "Connected. Data from Telly: 1 entry on 1 day.");
         drop(backend);
         let _ = std::fs::remove_dir_all(dir);
     }

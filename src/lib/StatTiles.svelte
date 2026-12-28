@@ -14,14 +14,13 @@
 </dl>
 
 <style>
-  /* One row of them, or two columns in a narrow window. */
-  .tiles { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); margin: 0; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
-  @media (max-width: 960px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  .tile { min-width: 0; display: flex; flex-direction: column; gap: 6px; padding: 18px 20px 20px 0; }
-  dt { font: 600 13px/1.3 var(--font-ui); color: var(--ink-2); }
+  .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0; }
+  @media (min-width: 900px) { .tiles { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); } }
+  .tile { min-width: 0; display: flex; flex-direction: column; gap: 5px; padding: 16px 18px; border-radius: var(--card); background: var(--surface); }
+  dt { font: 600 13.5px/1.3 var(--font-ui); color: var(--ink-2); }
   dd { margin: 0; }
-  .t-n { font: 600 40px/1.05 var(--font-display); letter-spacing: -.02em; white-space: nowrap; }
-  .t-unit { font-size: 18px; letter-spacing: 0; color: var(--ink-2); margin: 0 10px 0 4px; }
+  .t-n { font: 700 30px/1.1 var(--font-ui); letter-spacing: -.01em; white-space: nowrap; }
+  .t-unit { font-size: 16px; letter-spacing: 0; color: var(--ink-2); margin: 0 7px 0 3px; }
   .t-unit:last-child { margin-right: 0; }
-  .t-sub { font-size: 12.5px; color: var(--ink-2); }
+  .t-sub { font-size: 12.5px; color: var(--ink-3); }
 </style>

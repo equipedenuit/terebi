@@ -130,7 +130,7 @@ impl Asks {
     /// The answer so far.
     pub fn progress(&self, id: u64) -> Value {
         let Some(asking) = self.running.lock().ok().and_then(|r| r.get(&id).cloned()) else {
-            return json!({ "done": true, "error": "That answer isn’t here any more. Ask again." });
+            return json!({ "done": true, "error": "The answer is no longer available. Ask again." });
         };
         let text = asking.text.lock().map(|t| t.clone()).unwrap_or_default();
         let error = asking.error.lock().map(|e| e.clone()).unwrap_or_default();
@@ -151,7 +151,7 @@ impl Asks {
 fn or_instead(claude: Result<String>, stopped: bool, instead: Option<impl FnOnce() -> Result<String>>) -> Result<String> {
     match (claude, instead) {
         (Err(e), Some(instead)) if !stopped => {
-            instead().map_err(|other| anyhow::anyhow!("Claude Code couldn’t answer ({e:#}), and nor could gpt-oss on OpenRouter ({other:#})"))
+            instead().map_err(|other| anyhow::anyhow!("Claude Code did not answer ({e:#}), nor did OpenRouter ({other:#})"))
         }
         (answer, _) => answer,
     }
@@ -203,13 +203,13 @@ pub fn status(backend: &Backend) -> Value {
         Who::OpenRouter(_) if cfg!(target_os = "android") => json!({
             "available": true,
             "version": openrouter::CHAT_MODEL,
-            "detail": "On the phone gpt-oss on OpenRouter answers, with your PC’s OpenRouter key. It needs a signal.",
+            "detail": "gpt-oss on OpenRouter is used, with the key of the PC.",
             "openrouter": true,
         }),
         Who::OpenRouter(_) => json!({
             "available": true,
             "version": openrouter::CHAT_MODEL,
-            "detail": "Claude Code isn’t installed on this computer, so gpt-oss on OpenRouter answers, with your OpenRouter key.",
+            "detail": "gpt-oss on OpenRouter is used.",
             "openrouter": true,
         }),
         Who::Claude(..) => json!(claude::status()),
@@ -217,12 +217,12 @@ pub fn status(backend: &Backend) -> Value {
 }
 
 /// Why the phone can't answer without a key.
-const NO_PHONE_KEY: &str = "On the phone gpt-oss on OpenRouter answers, with the OpenRouter key from Telly on your PC. Add one there (Settings → Keys and accounts), then Sync on the phone’s Library.";
+const NO_PHONE_KEY: &str = "An OpenRouter API key is needed. Add it on the PC in Settings.";
 
 /// On the phone, an OpenRouter that can't be reached is most likely no signal.
 fn on_phone_offline(e: anyhow::Error) -> anyhow::Error {
     let text = format!("{e:#}");
-    if cfg!(target_os = "android") && text.starts_with("OpenRouter isn’t reachable") {
+    if cfg!(target_os = "android") && text.starts_with("OpenRouter is not reachable") {
         return anyhow::anyhow!("The phone has no signal, or OpenRouter is down: Explain and Previously on need one. ({text})");
     }
     e
@@ -321,11 +321,11 @@ pub fn follow_up_prompt(context: &str, explanation: &str, thread: &[Exchange], q
 
 /// A follow-up question about an explained line: an ask to follow. Asked in the warm session; not kept.
 pub fn follow_up(backend: &Arc<Backend>, episode_id: i64, index: usize, explanation: &str, thread: &[Exchange], question: &str) -> Result<Value> {
-    let episode = backend.db.episode(episode_id)?.ok_or_else(|| anyhow!("That episode isn’t in Telly any more"))?;
-    let show = backend.db.show(episode.show_id)?.ok_or_else(|| anyhow!("That show isn’t in Telly any more"))?;
+    let episode = backend.db.episode(episode_id)?.ok_or_else(|| anyhow!("The episode is no longer in the library"))?;
+    let show = backend.db.show(episode.show_id)?.ok_or_else(|| anyhow!("The show is no longer in the library"))?;
     let lines = jobs::read_lines(backend, episode_id);
     if index >= lines.len() {
-        return Err(anyhow!("That line isn’t in the subtitles any more"));
+        return Err(anyhow!("The line is no longer in the subtitles"));
     }
     let near: String = lines[index.saturating_sub(12)..=index].iter().map(|l| l.text.as_str()).collect();
     let context = line_in_context(&show_title(&show), episode.number, &lines, index, &names_line(backend, &show, &near));
@@ -375,10 +375,10 @@ fn kept_more(backend: &Backend, episode_id: i64, index: usize, kind: &str, about
 /// follow. Asked in the warm session, and kept for the line in the language
 /// it's written in, so English and Japanese answers don't mix.
 pub fn explain_more(backend: &Arc<Backend>, episode_id: i64, index: usize, explanation: &str, kind: &str) -> Result<Value> {
-    let episode = backend.db.episode(episode_id)?.ok_or_else(|| anyhow!("That episode isn’t in Telly any more"))?;
-    let show = backend.db.show(episode.show_id)?.ok_or_else(|| anyhow!("That show isn’t in Telly any more"))?;
+    let episode = backend.db.episode(episode_id)?.ok_or_else(|| anyhow!("The episode is no longer in the library"))?;
+    let show = backend.db.show(episode.show_id)?.ok_or_else(|| anyhow!("The show is no longer in the library"))?;
     let lines = jobs::read_lines(backend, episode_id);
-    let line = lines.get(index).ok_or_else(|| anyhow!("That line isn’t in the subtitles any more"))?;
+    let line = lines.get(index).ok_or_else(|| anyhow!("The line is no longer in the subtitles"))?;
     let about = one_line(&line.text);
     let language = answer_in(backend);
     if let Some(text) = kept_more(backend, episode_id, index, kind, &about, language) {
@@ -406,10 +406,10 @@ pub fn test(backend: &Arc<Backend>) -> Value {
 
 /// "Explain this line": a kept answer, or an ask to follow.
 pub fn explain(backend: &Arc<Backend>, episode_id: i64, index: usize) -> Result<Value> {
-    let episode = backend.db.episode(episode_id)?.ok_or_else(|| anyhow!("That episode isn’t in Telly any more"))?;
-    let show = backend.db.show(episode.show_id)?.ok_or_else(|| anyhow!("That show isn’t in Telly any more"))?;
+    let episode = backend.db.episode(episode_id)?.ok_or_else(|| anyhow!("The episode is no longer in the library"))?;
+    let show = backend.db.show(episode.show_id)?.ok_or_else(|| anyhow!("The show is no longer in the library"))?;
     let lines = jobs::read_lines(backend, episode_id);
-    let line = lines.get(index).ok_or_else(|| anyhow!("That line isn’t in the subtitles any more"))?;
+    let line = lines.get(index).ok_or_else(|| anyhow!("The line is no longer in the subtitles"))?;
     let about = one_line(&line.text);
     let language = answer_in(backend);
     let extra = kept_with(LINE_ANSWER_VERSION, language);
@@ -1074,11 +1074,11 @@ pub fn resuming(episode: &Episode, position: f64) -> bool {
 /// "Previously on" before `episode_id` (or with `at`, up to there in it): the
 /// kept recap, or an ask to follow (when `start`), or nothing.
 pub fn recap(backend: &Arc<Backend>, episode_id: i64, start: bool, at: Option<f64>) -> Result<Value> {
-    let episode = backend.db.episode(episode_id)?.ok_or_else(|| anyhow!("That episode isn’t in Telly any more"))?;
-    let show = backend.db.show(episode.show_id)?.ok_or_else(|| anyhow!("That show isn’t in Telly any more"))?;
+    let episode = backend.db.episode(episode_id)?.ok_or_else(|| anyhow!("The episode is no longer in the library"))?;
+    let show = backend.db.show(episode.show_id)?.ok_or_else(|| anyhow!("The show is no longer in the library"))?;
     let source = source(backend, &episode, at)?;
     if source.episodes.is_empty() {
-        return Ok(json!({ "done": true, "error": "There’s no episode before this one with subtitles to recap." }));
+        return Ok(json!({ "done": true, "error": "No earlier episode with subtitles." }));
     }
     let about = recap_about(&source);
     let lengths: Vec<f64> = backend.db.episodes(show.id)?.iter().map(|e| e.duration).collect();
@@ -1138,7 +1138,7 @@ pub fn recap_answer(backend: &Arc<Backend>, episode_id: i64, ask: u64, at: Optio
     if answer["recap"].is_string() {
         return Ok(answer);
     }
-    Ok(json!({ "done": true, "error": "Claude’s recap didn’t come back in a form Telly could read. Try again." }))
+    Ok(json!({ "done": true, "error": "The recap could not be read. Try again." }))
 }
 
 pub fn recaps_on(backend: &Backend) -> bool {

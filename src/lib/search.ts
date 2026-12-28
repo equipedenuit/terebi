@@ -1,7 +1,7 @@
-// What the search in the title bar finds: shows in your library, lines in
-// their subtitles, and anime on AniList to download. The drop-down under the
-// bar and the page of every result (routes/search) both ask through here.
-import { call, type FoundLine, type LineSearch, type Pick, type ShowCard } from "./api";
+// What the search finds: shows in the library, lines in their subtitles, and
+// anime on AniList to add or download.
+import { call, errorText, inTauri, type FoundLine, type LineSearch, type Pick, type ShowCard } from "./api";
+import { toast } from "./toast-store.svelte";
 
 /** Whether a show's titles (AniList's, and the anime it's listed under) hold `q`. */
 function titled(s: ShowCard, q: string): boolean {
@@ -55,10 +55,30 @@ export function groupLines(found: LineSearch, shows: ShowCard[]): LineGroup[] {
 /** Where Download… goes for an anime on AniList: the search site's search for it. */
 export const downloadLink = (p: Pick) => `/downloads?anilist=${p.id}&q=${encodeURIComponent(p.romaji || p.english || p.title)}`;
 
-const FORMATS: Record<string, string> = { TV: "TV", TV_SHORT: "TV short", MOVIE: "Movie", SPECIAL: "Special", OVA: "OVA", ONA: "ONA", MUSIC: "Music" };
+export const FORMATS: Record<string, string> = { TV: "TV", TV_SHORT: "Short series", MOVIE: "Movie", SPECIAL: "Special", OVA: "OVA", ONA: "ONA", MUSIC: "Music" };
 
-/** "Movie · 2016", "TV · 2011 · 148 episodes". */
+/** "Movie, 2016", "TV, 2011, 148 episodes". */
 export function pickMeta(p: Pick): string {
   const episodes = p.format !== "MOVIE" && p.episodes ? `${p.episodes} ${p.episodes === 1 ? "episode" : "episodes"}` : "";
-  return [FORMATS[p.format] ?? p.format, p.year ? String(p.year) : "", episodes].filter(Boolean).join(" · ");
+  return [FORMATS[p.format] ?? p.format, p.year ? String(p.year) : "", episodes].filter(Boolean).join(", ");
 }
+
+/** AniList's synopsis as plain text: its line breaks kept, the rest of its markup dropped. */
+export function aboutText(p: Pick): string {
+  const doc = new DOMParser().parseFromString(p.description.replace(/<br\s*\/?>/gi, "\n"), "text/html");
+  return (doc.body.textContent ?? "").replace(/\n{3,}/g, "\n\n").trim();
+}
+
+/** Opens a page in the browser. */
+export async function openLink(link: string): Promise<void> {
+  try {
+    if (inTauri) {
+      const { openUrl } = await import("@tauri-apps/plugin-opener");
+      await openUrl(link);
+    } else window.open(link);
+  } catch (e) {
+    toast({ key: "link", state: "failed", title: "Could not open the browser", text: errorText(e) });
+  }
+}
+
+export const openOnAniList = (id: number) => openLink(`https://anilist.co/anime/${id}`);

@@ -82,17 +82,17 @@ const DOWN_WAIT: Duration = Duration::from_secs(120);
 
 /// A request Jimaku didn't answer, as the error that says to ask later.
 fn unreachable(e: ureq::Error) -> anyhow::Error {
-    Later { after: DOWN_WAIT, why: format!("Jimaku isn’t reachable ({e})") }.into()
+    Later { after: DOWN_WAIT, why: format!("Jimaku is not reachable ({e})") }.into()
 }
 
 /// What an answer that isn't 200 means: a key Jimaku won't take, or (`Later`) to ask again after a while.
 fn refused(status: u16, retry_after: Option<&str>) -> anyhow::Error {
     match status {
-        401 | 403 => anyhow!("Jimaku didn’t accept the API key. Check it in Settings."),
+        401 | 403 => anyhow!("The Jimaku API key is not valid."),
         // As long as it says (Retry-After, in seconds), within reason; a minute when it doesn't.
         429 => {
             let seconds = retry_after.and_then(|s| s.trim().parse::<u64>().ok()).unwrap_or(60).clamp(5, 600);
-            Later { after: Duration::from_secs(seconds), why: "Jimaku asked Telly to slow down".into() }.into()
+            Later { after: Duration::from_secs(seconds), why: "Too many requests to Jimaku".into() }.into()
         }
         500..=599 => Later { after: DOWN_WAIT, why: format!("Jimaku answered {status}") }.into(),
         code => anyhow!("Jimaku answered {code}"),
@@ -141,7 +141,7 @@ pub fn check_key(key: &str) -> Result<()> {
 
 fn check_key_at(api: &str, key: &str) -> Result<()> {
     if key.trim().is_empty() {
-        return Err(anyhow!("There’s no Jimaku API key yet"));
+        return Err(anyhow!("No Jimaku API key"));
     }
     get_json(key.trim(), &format!("{api}/entries/search?anilist_id=1&anime=true")).map(|_| ())
 }
@@ -491,8 +491,8 @@ mod tests {
             }
         });
         assert!(check_key_at(&api, " good ").is_ok());
-        assert!(format!("{:#}", check_key_at(&api, "bad").unwrap_err()).contains("didn’t accept the API key"));
-        assert!(format!("{:#}", check_key_at(&api, " ").unwrap_err()).contains("no Jimaku API key"));
+        assert!(format!("{:#}", check_key_at(&api, "bad").unwrap_err()).contains("API key is not valid"));
+        assert!(format!("{:#}", check_key_at(&api, " ").unwrap_err()).contains("No Jimaku API key"));
     }
 
     #[test]

@@ -42,7 +42,7 @@ class MainActivity : TauriActivity() {
     super.onWindowFocusChanged(hasFocus)
     if (hasFocus) {
       page?.requestFocus()
-      hideBars()
+      setBars()
     }
     second.keys = !hasFocus
   }
@@ -69,21 +69,21 @@ class MainActivity : TauriActivity() {
     pad.release()
   }
 
-  /** Telly has the whole screen: the status and navigation bars are hidden, and a swipe from an edge shows them for a moment. */
-  fun hideBars() {
+  /** The player hides the status and navigation bars, and a swipe from an edge shows them for a moment. Elsewhere they are there. */
+  fun setBars() {
     val controller = WindowCompat.getInsetsController(window, window.decorView)
     controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-    controller.hide(WindowInsetsCompat.Type.systemBars())
+    if (wholeScreen) controller.hide(WindowInsetsCompat.Type.systemBars()) else controller.show(WindowInsetsCompat.Type.systemBars())
   }
 
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
-    hideBars()
-    // Telly's pages keep clear of a camera's cutout and the keyboard, but for the player's.
+    setBars()
+    // Telly's pages keep clear of the bars, a camera's cutout and the keyboard, but for the player's.
     val content = findViewById<View>(android.R.id.content)
     ViewCompat.setOnApplyWindowInsetsListener(content) { view, insets ->
-      val bars = insets.getInsets(WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
+      val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
       if (wholeScreen) view.setPadding(0, 0, 0, 0) else view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
       WindowInsetsCompat.CONSUMED
     }
