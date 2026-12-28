@@ -23,6 +23,8 @@ const TRYING: &str = "phone.lookups.trying";
 const FAILED: &str = "phone.lookups.failed";
 /// How often a dictionary may close Telly while it's being installed before it's left out.
 const TRIES: i64 = 2;
+/// Setting: the dictionaries' order the engine was opened in.
+const ORDER: &str = "phone.lookups.order";
 
 /// What the phone's lookups keep while Telly is open.
 #[derive(Default)]
@@ -55,6 +57,85 @@ fn map(backend: &Backend, key: &str) -> Map<String, Value> {
     backend.db.setting(key).ok().flatten().and_then(|v| v.as_object().cloned()).unwrap_or_default()
 }
 
+/// The dictionaries to install, by name, with their revisions. On the phone,
+/// those it got from the PC; on a PC (Linux, where Hachidori can't run), the
+/// .zip files in the dictionaries folder chosen in Settings.
+fn wanted(backend: &Backend) -> Vec<(String, String)> {
+    #[cfg(target_os = "android")]
+    {
+        crate::phone::dictionaries(backend)
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let dir = crate::own_hachidori::folder(backend);
+        let mut list = dir.as_deref().map(crate::own_hachidori::archives).unwrap_or_default();
+        list.extend(dir.as_deref().map(built).unwrap_or_default());
+        list.sort_by_key(|(name, size, _)| crate::own_hachidori::install_order(name, *size));
+        // order.txt in the folder, one dictionary per line, puts them in your order; the rest follow.
+        let order: Vec<String> = dir
+            .as_deref()
+            .and_then(|d| std::fs::read_to_string(d.join("order.txt")).ok())
+            .map(|text| text.lines().map(|l| l.trim().to_string()).filter(|l| !l.is_empty() && !l.starts_with('#')).collect())
+            .unwrap_or_default();
+        let place = |name: &str| order.iter().position(|o| o == name || o == name.trim_end_matches(".zip")).unwrap_or(order.len());
+        list.sort_by_key(|(name, _, _)| place(name));
+        list.into_iter().map(|(name, _, revision)| (name, revision)).collect()
+    }
+}
+
+/// Each dictionary in `dir` that Hoshidicts already built (a folder with a
+/// `.hoshidicts_*` stamp, such as one copied out of Hachidori): its name, size
+/// and revision. These are opened where they are, not imported.
+#[cfg(not(target_os = "android"))]
+fn built(dir: &Path) -> Vec<(String, u64, String)> {
+    let mut out = Vec::new();
+    for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        let path = entry.path();
+        let stamped = std::fs::read_dir(&path).into_iter().flatten().flatten().any(|f| f.file_name().to_string_lossy().starts_with(".hoshidicts_"));
+        if !path.is_dir() || !stamped {
+            continue;
+        }
+        let meta = std::fs::metadata(path.join("index.json")).ok();
+        let size = meta.as_ref().map(|m| m.len()).unwrap_or(0);
+        let modified = meta.and_then(|m| m.modified().ok()).and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_secs()).unwrap_or(0);
+        out.push((entry.file_name().to_string_lossy().into_owned(), size, format!("built:{size}:{modified}")));
+    }
+    out
+}
+
+/// Where a dictionary's .zip is.
+fn source(backend: &Backend, name: &str) -> PathBuf {
+    #[cfg(target_os = "android")]
+    {
+        crate::phone::dictionaries_dir(backend).join(name)
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        crate::own_hachidori::folder(backend).unwrap_or_default().join(name)
+    }
+}
+
+/// Lets go of a dictionary's .zip once it's installed. The phone's copy is
+/// deleted; a PC's own file is left alone.
+fn done_with(file: &Path) {
+    if cfg!(target_os = "android") {
+        let _ = std::fs::remove_file(file);
+    }
+}
+
+/// Forgets a dictionary, so it's installed again: on the phone, at the next sync.
+fn forget(backend: &Backend, name: &str) -> Result<()> {
+    #[cfg(target_os = "android")]
+    {
+        crate::phone::forget_dictionary(backend, name)
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = (backend, name);
+        Ok(())
+    }
+}
+
 /// Holds off installing while a sync changes the files the PC sent, and waits for an install that's running.
 pub fn hold(backend: &Backend) -> std::sync::MutexGuard<'_, ()> {
     lock(&backend.lookups.installing)
@@ -80,8 +161,12 @@ fn slot(folder: &str) -> &str {
 fn install(backend: &Backend) -> Result<()> {
     let dir = dir(backend);
     std::fs::create_dir_all(&dir)?;
-    let wanted = crate::phone::dictionaries(backend);
+    let wanted = wanted(backend);
     let mut installed = map(backend, INSTALLED);
+    // A new order (order.txt) opens the dictionaries again, in it.
+    let names = Value::from(wanted.iter().map(|(n, _)| n.clone()).collect::<Vec<_>>());
+    let reordered = backend.db.setting(ORDER)?.as_ref() != Some(&names);
+    backend.db.set_setting(ORDER, &names)?;
     let mut failed = map(backend, FAILED);
     let mut said = String::new();
 
@@ -99,18 +184,29 @@ fn install(backend: &Backend) -> Result<()> {
     let had = installed.len();
     installed.retain(|name, _| wanted.iter().any(|(n, _)| n == name));
     failed.retain(|name, revision| wanted.iter().any(|(n, r)| n == name && revision == r.as_str()));
-    let mut changed = installed.len() != had;
+    let mut changed = installed.len() != had || reordered;
     sweep(&dir, &installed);
 
     for (name, revision) in &wanted {
-        let file = crate::phone::dictionaries_dir(backend).join(name);
+        let file = source(backend, name);
         if installed.get(name).is_some_and(|d| d["revision"] == revision.as_str()) || failed.get(name).and_then(Value::as_str) == Some(revision) {
-            let _ = std::fs::remove_file(&file);
+            done_with(&file);
+            continue;
+        }
+        // One Hoshidicts already built is opened where it is (its folder, as a full path).
+        if file.is_dir() {
+            if engine::Engine::open(std::slice::from_ref(&file)).1 == [true] {
+                installed.insert(name.clone(), json!({ "revision": revision, "folder": file.to_string_lossy() }));
+                changed = true;
+            } else {
+                failed.insert(name.clone(), json!(revision));
+                said = format!("{name} couldn’t be opened: this Telly reads another version of Hoshidicts’ dictionaries.");
+            }
             continue;
         }
         if !file.is_file() {
             // Its file went before it was installed: the next sync gets it again.
-            crate::phone::forget_dictionary(backend, name)?;
+            forget(backend, name)?;
             continue;
         }
         lock(&backend.lookups.progress).installing = name.clone();
@@ -138,7 +234,7 @@ fn install(backend: &Backend) -> Result<()> {
         backend.db.set_setting(INSTALLED, &Value::Object(installed.clone()))?;
         backend.db.set_setting(FAILED, &Value::Object(failed.clone()))?;
         backend.db.set_setting(TRYING, &Value::Null)?;
-        let _ = std::fs::remove_file(&file);
+        done_with(&file);
     }
     backend.db.set_setting(INSTALLED, &Value::Object(installed))?;
     backend.db.set_setting(FAILED, &Value::Object(failed))?;
@@ -169,13 +265,13 @@ fn sweep(dir: &Path, installed: &Map<String, Value>) {
 fn open(backend: &Backend) -> Result<engine::Engine> {
     let dir = dir(backend);
     let mut installed = map(backend, INSTALLED);
-    let names: Vec<String> = crate::phone::dictionaries(backend).into_iter().map(|(name, _)| name).filter(|name| installed.contains_key(name)).collect();
+    let names: Vec<String> = wanted(backend).into_iter().map(|(name, _)| name).filter(|name| installed.contains_key(name)).collect();
     let folders: Vec<PathBuf> = names.iter().map(|name| dir.join(installed[name]["folder"].as_str().unwrap_or_default())).collect();
     let (engine, opened) = engine::Engine::open(&folders);
     // One this Telly can't read (an older Telly installed it) is got from the PC again at the next sync.
     for (name, _) in names.iter().zip(&opened).filter(|(_, opened)| !**opened) {
         installed.remove(name);
-        crate::phone::forget_dictionary(backend, name)?;
+        forget(backend, name)?;
     }
     backend.db.set_setting(INSTALLED, &Value::Object(installed))?;
     lock(&backend.lookups.progress).count = opened.iter().filter(|o| **o).count();
@@ -523,11 +619,14 @@ mod tests {
         zip.finish().unwrap();
     }
 
-    fn phone(name: &str) -> (Backend, PathBuf) {
+    /// A Telly on a PC whose dictionaries folder is the one the tests write to.
+    fn pc(name: &str) -> (Backend, PathBuf) {
         let dir = std::env::temp_dir().join(format!("telly-lookups-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let backend = Backend::open(Dirs { local: dir.clone(), roaming: dir.clone() }).unwrap();
-        std::fs::create_dir_all(crate::phone::dictionaries_dir(&backend)).unwrap();
+        let folder = crate::phone::dictionaries_dir(&backend);
+        std::fs::create_dir_all(&folder).unwrap();
+        backend.db.set_setting(crate::own_hachidori::FOLDER, &json!(folder.to_string_lossy())).unwrap();
         (backend, dir)
     }
 
@@ -535,14 +634,12 @@ mod tests {
 
     #[test]
     fn a_dictionary_is_installed_once_and_looked_up_from_its_folder() {
-        let (backend, dir) = phone("install");
+        let (backend, dir) = pc("install");
         let file = crate::phone::dictionaries_dir(&backend).join("Words.zip");
         dictionary(&file, "Words", EAT);
-        backend.db.set_setting("phone.dictionaries", &json!({ "Words.zip": "r1" })).unwrap();
         install(&backend).unwrap();
-        // Its file from the PC is gone, and the phone still has the dictionary.
-        assert!(!file.exists());
-        assert_eq!(crate::phone::dictionaries(&backend), [("Words.zip".to_string(), "r1".to_string())]);
+        // The file in your folder stays yours.
+        assert!(file.exists());
         let said = look_up(&backend, "食べなかった", 6).unwrap();
         assert_eq!(said["count"], 1);
         assert_eq!(said["found"][0]["matched"], "食べなかった");
@@ -564,19 +661,17 @@ mod tests {
     }
 
     #[test]
-    fn a_newer_copy_takes_the_older_ones_place_and_one_the_pc_dropped_goes() {
-        let (backend, dir) = phone("newer");
+    fn a_newer_copy_takes_the_older_ones_place_and_one_you_removed_goes() {
+        let (backend, dir) = pc("newer");
         let file = crate::phone::dictionaries_dir(&backend).join("Words.zip");
         dictionary(&file, "Words", EAT);
-        backend.db.set_setting("phone.dictionaries", &json!({ "Words.zip": "r1" })).unwrap();
         install(&backend).unwrap();
-        dictionary(&file, "Words", r#"[["飲む","のむ","","v5",0,["to drink"],1,""]]"#);
-        backend.db.set_setting("phone.dictionaries", &json!({ "Words.zip": "r2" })).unwrap();
+        dictionary(&file, "Words", r#"[["飲む","のむ","","v5",0,["to drink something"],1,""]]"#);
         install(&backend).unwrap();
         assert!(look_up(&backend, "食べる", 6).unwrap()["found"].as_array().unwrap().is_empty());
         assert_eq!(look_up(&backend, "飲んだ", 6).unwrap()["found"][0]["term"]["expression"], "飲む");
         assert_eq!(std::fs::read_dir(super::dir(&backend)).unwrap().count(), 1);
-        backend.db.set_setting("phone.dictionaries", &json!({})).unwrap();
+        std::fs::remove_file(&file).unwrap();
         install(&backend).unwrap();
         assert_eq!(look_up(&backend, "飲んだ", 6).unwrap()["count"], 0);
         assert_eq!(std::fs::read_dir(super::dir(&backend)).unwrap().count(), 0);
@@ -586,24 +681,24 @@ mod tests {
 
     #[test]
     fn what_cant_be_installed_is_left_out_and_said() {
-        let (backend, dir) = phone("left-out");
+        let (backend, dir) = pc("left-out");
         let dictionaries = crate::phone::dictionaries_dir(&backend);
         std::fs::write(dictionaries.join("Not one.zip"), b"not a dictionary").unwrap();
         dictionary(&dictionaries.join("Closes.zip"), "Closes", EAT);
         dictionary(&dictionaries.join("Words.zip"), "Words", EAT);
-        backend.db.set_setting("phone.dictionaries", &json!({ "Not one.zip": "r1", "Closes.zip": "r1", "Words.zip": "r1" })).unwrap();
         // Telly closed twice with this one being installed.
-        backend.db.set_setting(TRYING, &json!({ "name": "Closes.zip", "revision": "r1", "times": 2 })).unwrap();
+        let (_, revision) = wanted(&backend).into_iter().find(|(name, _)| name == "Closes.zip").unwrap();
+        backend.db.set_setting(TRYING, &json!({ "name": "Closes.zip", "revision": revision, "times": 2 })).unwrap();
         install(&backend).unwrap();
         let said = look_up(&backend, "食べる", 6).unwrap();
         assert_eq!(said["count"], 1);
         assert_eq!(said["found"][0]["term"]["glossaries"].as_array().unwrap().len(), 1);
         assert!(said["failed"].as_str().unwrap().starts_with("Not one.zip couldn’t be installed"), "{said}");
         assert_eq!(map(&backend, FAILED).len(), 2);
-        // Neither is tried again until the PC has a newer one.
-        assert!(!dictionaries.join("Closes.zip").exists());
-        dictionary(&dictionaries.join("Closes.zip"), "Closes", EAT);
-        backend.db.set_setting("phone.dictionaries", &json!({ "Not one.zip": "r1", "Closes.zip": "r2", "Words.zip": "r1" })).unwrap();
+        // Neither is tried again until there's a newer one.
+        install(&backend).unwrap();
+        assert_eq!(look_up(&backend, "食べる", 6).unwrap()["count"], 1);
+        dictionary(&dictionaries.join("Closes.zip"), "Closes", r#"[["食べる","たべる","","v1",0,["to eat a meal"],1,""]]"#);
         install(&backend).unwrap();
         assert_eq!(look_up(&backend, "食べる", 6).unwrap()["count"], 2);
         drop(backend);

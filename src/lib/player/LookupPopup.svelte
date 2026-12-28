@@ -7,6 +7,7 @@
   // being read (`under`), which the player keeps small at the bottom meanwhile.
   import { onMount, untrack } from "svelte";
   import type { DictionaryPopup } from "$lib/dictionary-popup";
+  import { onPhone } from "$lib/phone";
   import { dictionaryStyles, lookUp, progress, type Found } from "$lib/lookup.svelte";
 
   /** `under`: the line being read, which the popup takes the room above. `fill`: on the second screen it takes the room it's given instead. `ask`: how a word tapped in a definition is looked up there. */
@@ -25,7 +26,9 @@
         : progress.installing
           ? `Your dictionaries are being installed (${progress.installing}).`
           : !progress.count
-            ? "No dictionaries yet: Sync on the Library gets yours from the PC."
+            ? onPhone
+              ? "No dictionaries yet: Sync on the Library gets yours from the PC."
+              : "No dictionaries yet: choose their folder in Settings → Lookups and names."
             : "No word starts here."),
   );
 

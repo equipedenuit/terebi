@@ -5,6 +5,11 @@ import type { Show } from "$lib/api";
 /** Whether this Telly is the one on your phone. */
 export const onPhone = typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent);
 
+/** Whether Telly looks words up itself (lookups.rs) instead of through Hachidori:
+ *  on the phone, and on Linux, where the app's WebKitGTK can't load Hachidori. */
+export const ownLookups =
+  onPhone || (typeof navigator !== "undefined" && typeof window !== "undefined" && "__TAURI_INTERNALS__" in window && /Linux/i.test(navigator.userAgent));
+
 export interface Getting {
   id: number;
   show: number;

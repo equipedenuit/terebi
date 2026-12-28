@@ -40,6 +40,11 @@ fn main() {
     if std::env::var_os("TELLY_MINING").is_some() {
         backend.start_mining();
     }
+    // TELLY_REMOTE: the page that downloads from your phone's browser too.
+    #[cfg(target_os = "linux")]
+    if std::env::var_os("TELLY_REMOTE").is_some() {
+        telly_lib::remote::start(backend.clone());
+    }
     let server = tiny_http::Server::http(("127.0.0.1", port)).expect("starting the server");
     println!("telly-devserver on http://127.0.0.1:{port}, data in {}", dir.display());
     for mut request in server.incoming_requests() {

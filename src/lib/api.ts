@@ -39,10 +39,19 @@ export function kept<T>(cmd: string, args: Record<string, unknown> = {}): T | nu
   return (answers.get(cmd + JSON.stringify(args))?.answer as T | undefined) ?? null;
 }
 
+/** On Linux, where WebKitGTK's player won't play media:// URLs, the HTTP
+ *  address Telly serves the same things from (media_http.rs). Asked for as
+ *  this module loads, so it's known before a video is. */
+let mediaBase: string | null = null;
+if (inTauri && /Linux/i.test(navigator.userAgent) && !/Android/i.test(navigator.userAgent)) {
+  invoke<string | null>("call", { cmd: "mediaBase", args: {} }).then((b) => (mediaBase = b)).catch(() => {});
+}
+
 /** A URL for something Telly serves: "/ep/12", "/cover/3". */
 export function mediaUrl(path: string): string {
   if (!path) return "";
   if (!inTauri) return DEV_SERVER + "/media" + path;
+  if (mediaBase) return mediaBase + "/media" + path;
   // WebView2 and Android's WebView reach a custom protocol as http://<name>.localhost.
   const windows = /Windows|Android/.test(navigator.userAgent);
   return (windows ? "http://media.localhost" : "media://localhost") + path;

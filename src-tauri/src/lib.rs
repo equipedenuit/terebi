@@ -28,6 +28,8 @@ pub mod kanaria;
 pub mod known;
 pub mod library;
 pub mod lookups;
+#[cfg(target_os = "linux")]
+pub mod media_http;
 pub mod log;
 pub mod matching;
 pub mod media;
@@ -43,6 +45,8 @@ pub mod phone;
 pub mod premine;
 pub mod recommend;
 pub mod relay;
+#[cfg(target_os = "linux")]
+pub mod remote;
 pub mod relink;
 pub mod scan;
 pub mod search;
@@ -350,6 +354,10 @@ pub fn run() {
             // in a box: without a window there's nowhere else to say it, and Telly would just not open.
             let backend = Arc::new(Backend::open(data_dirs(app)?).inspect_err(|e| say_why_not(&format!("{e:#}")))?);
             backend.start();
+            #[cfg(target_os = "linux")]
+            media_http::start(backend.clone());
+            #[cfg(target_os = "linux")]
+            remote::start(backend.clone());
             // The phone adds cards through AnkiDroid, not AnkiConnect.
             #[cfg(desktop)]
             backend.start_mining();

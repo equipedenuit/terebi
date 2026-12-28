@@ -2,6 +2,7 @@
 // Settings' Overview lists, so both find a missing key or a broken Anki the
 // same way. Each is worked out from what the backend says and,
 // in the app, from Hachidori's own status.
+import { ownLookups, onPhone } from "./phone";
 import { call, errorText, inTauri, type AnkiNames, type ClaudeStatus, type HachidoriInfo, type OwnHachidori, type Settings, type Status } from "./api";
 
 /** What Settings' Overview and the setup call each check, and the page of Settings that sets it right. */
@@ -80,6 +81,7 @@ export const linked = (hd: HachidoriInfo | null) => hd?.status?.state === "linke
 export function hachidoriCheck(hd: HachidoriInfo | null): Check {
   const check = (state: CheckState, text: string): Check => ({ id: "hachidori", state, text });
   if (!inTauri) return check("off", "Hachidori runs in the app only.");
+  if (ownLookups && !onPhone) return check("ok", "On Linux, Telly looks words up itself with the dictionaries in the folder below: click a word in the subtitles.");
   if (!hd) return check("wait", "Starting…");
   if (!hd.prepared) return check("bad", "Not set up. Run npm run prepare:hachidori, then restart Telly.");
   const s = hd.status;

@@ -26,3 +26,4 @@ vite.config.ts.timestamp-*
 
 # sherpa-onnx's DLLs for the installer, got by release.yml
 /src-tauri/sherpa-onnx/
+/static/hachidori/

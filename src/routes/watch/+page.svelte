@@ -1,13 +1,14 @@
 <script lang="ts">
   import LookupPopup from "$lib/player/LookupPopup.svelte";
   import { dictionaryStyles, lookUp, type Found } from "$lib/lookup.svelte";
-  import { addPhoneCard } from "$lib/phone-cards";
-  import { onPhone } from "$lib/phone";
+  import { addPhoneCard, addWordCard } from "$lib/phone-cards";
+  import { onPhone, ownLookups } from "$lib/phone";
   import { wayOf, type Press } from "$lib/pad";
   import { onPad, padStart } from "$lib/pad.svelte";
   import { lineText, markWord, textAt, unmark } from "$lib/line-text";
   import { onSecond, second, showSecond, tellSecond, type Touched } from "$lib/second.svelte";
   import { stepCharacter, stepWord, wordsOf, type Word } from "$lib/words";
+  import HachidoriPopup from "$lib/player/HachidoriPopup.svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { onDestroy, onMount, tick as nextTick } from "svelte";
@@ -83,7 +84,18 @@
   // ---- looking words up on the phone (lookup.svelte.ts) -------------------------------
 
   /** The popup of what a tapped word means, and whether the video carries on when it closes. `there`: the word was picked in the second screen's lines, which then shows what it means; otherwise it's over the video, as LFG's popup is over the game. */
-  let look = $state<{ found: Found[]; error: string; resume: boolean; line: Line | null; offset: number; length: number; there: boolean } | null>(null);
+  let look = $state<{ found: Found[]; error: string; resume: boolean; line: Line | null; offset: number; length: number; there: boolean; source: HTMLElement } | null>(null);
+  /** A rip's own subtitle tracks stay hidden: Telly draws its own. WebKitGTK
+   *  (Linux) shows a track marked default by itself; WebView2 doesn't. */
+  function hideInbandSubs(v: HTMLVideoElement) {
+    const off = () => {
+      for (const t of Array.from(v.textTracks)) if (t.mode !== "disabled") t.mode = "disabled";
+    };
+    off();
+    v.textTracks.onaddtrack = off;
+    v.textTracks.onchange = off;
+  }
+
 
   /** Where in the line what's looked up starts: a controller's cursor steps on from it. */
   let cursor: { text: string; offset: number } | null = null;
@@ -95,7 +107,7 @@
     const { text, nodes } = lineText(el);
     const run = ++lookRun;
     video?.pause();
-    look = { found: look?.found ?? [], error: "", resume, line, offset, length: 1, there };
+    look = { found: look?.found ?? [], error: "", resume, line, offset, length: 1, there, source: el };
     cursor = { text, offset };
     try {
       const found = await lookUp(text.slice(offset));
@@ -108,7 +120,7 @@
   }
 
   async function tapWord(e: MouseEvent, line: Line) {
-    if (!onPhone) return;
+    if (!ownLookups) return;
     e.stopPropagation();
     const el = e.currentTarget as HTMLElement;
     const at = textAt(el, e.clientX, e.clientY);
@@ -339,7 +351,7 @@
       lookUp(t.text)
         .catch(() => [])
         .then((found) => tellSecond("answer", { id: t.id, found, styles: dictionaryStyles.list }));
-    } else if (t.type === "add") addWordCard(t.word);
+    } else if (t.type === "add") addLookedUpCard(t.word);
     else if (t.type === "close") closeLook();
     else if (t.type === "press") ({ play: togglePlay, previous: prevLine, next: nextLine, replay: replayLine })[t.button]();
   }
@@ -351,14 +363,19 @@
   });
 
   /** Adds a card for the word, and carries on: the card is finished while the episode plays. */
-  async function addWordCard(f: Found) {
+  async function addLookedUpCard(f: Found) {
     if (!view || !look?.line) return;
     const [playing, line] = [view, look.line];
     closeLook();
     toast({ key: "card", state: "working", title: `Adding ${f.term.expression}`, text: line.text });
     try {
-      const { withClip, app } = await addPhoneCard(playing, line, f);
-      toast({ key: "card", state: "done", title: `Added ${f.term.expression} to ${app}`, text: withClip ? line.text : `${line.text} (no picture or audio: this Telly was built without FFmpegKit)` });
+      if (onPhone) {
+        const { withClip, app } = await addPhoneCard(playing, line, f);
+        toast({ key: "card", state: "done", title: `Added ${f.term.expression} to ${app}`, text: withClip ? line.text : `${line.text} (no picture or audio: this Telly was built without FFmpegKit)` });
+      } else {
+        const { withClip } = await addWordCard(playing, line, f);
+        toast({ key: "card", state: "done", title: `Added ${f.term.expression} to Anki`, text: withClip ? line.text : `${line.text} (no picture or audio: ffmpeg couldn’t cut the clip)` });
+      }
     } catch (err) {
       toast({ key: "card", state: "failed", title: "The card wasn’t added", text: errorText(err) });
     }
@@ -2072,7 +2089,7 @@
   }
 </script>
 
-<div class="player" class:idle class:paused class:compact={app.compact} data-pad-scope={controls ? "" : undefined} onpointermove={wake} role="application" aria-label="Player">
+<div class="player" class:on-pc={!onPhone} class:idle class:paused class:compact={app.compact} data-pad-scope={controls ? "" : undefined} onpointermove={wake} role="application" aria-label="Player">
   <div class="pic" onpointerdown={picDown} onpointermove={picMove} onpointerleave={clearResume} onclick={picClick} ondblclick={picDoubleClick} role="presentation">
     {#if view && view.episode.mediaState === "ready"}
       {#each [0, 1] as k (k)}
@@ -2084,7 +2101,10 @@
           crossorigin="anonymous"
           src={k === showing ? mediaUrl(view.src) : ahead?.src}
           preload="auto"
-          onloadedmetadata={() => (k === showing ? onLoaded() : aheadLoaded(k))}
+          onloadedmetadata={(e) => {
+            hideInbandSubs(e.currentTarget as HTMLVideoElement);
+            k === showing ? onLoaded() : aheadLoaded(k);
+          }}
           oncanplay={() => k === showing && firstFrame()}
           onplay={() => {
             if (k !== showing) return;
@@ -2118,10 +2138,14 @@
 
   {#if look}
     <div class="look-scrim" role="presentation" onclick={closeLook}></div>
-    <!-- With a second screen, what the word means is there, off the picture. -->
-    {#if !(second.on && look.there)}<LookupPopup bind:this={popup} found={look.found} error={look.error} onadd={addWordCard} under={subsBox} />{/if}
+    {#if !onPhone && !look.error && look.found.length}
+      <HachidoriPopup found={look.found} source={look.source} sentence={lineText(look.source).text} offset={look.offset} adding="" onadd={addLookedUpCard} />
+    {:else if !(second.on && look.there)}
+      <!-- With a second screen, what the word means is there, off the picture. -->
+      <LookupPopup bind:this={popup} found={look.found} error={look.error} onadd={addLookedUpCard} under={onPhone ? subsBox : null} />
+    {/if}
   {/if}
-  <div class="subs" class:off={!subsOn} class:looking={!!look} class:beside={second.on && look?.there} style:--sub-size={subFont} style:--sub-lift="{subLift}%" bind:this={subsBox}>
+  <div class="subs" class:off={!subsOn} class:looking={!!look} class:beside={!onPhone || (second.on && look?.there)} style:--sub-size={subFont} style:--sub-lift="{subLift}%" bind:this={subsBox}>
     {#each translated as line (line.start + line.text)}
       <p class="tr-line">{line.speaker ? `(${line.speaker}) ` : ""}{line.text}</p>
     {/each}
@@ -2459,6 +2483,8 @@
   .subs.looking.beside .sub-line { font-size: var(--sub-size, 36px); }
   /* --mark and --mark-ink, written out: an Android WebView before 111 reads no var() in a highlight, and marks nothing. */
   :global(::highlight(telly-look)) { background-color: #ffd84a; color: #151516; }
+  /* On a PC, the clicked word is marked as Hachidori marks it in the browser. */
+  .player.on-pc :global(::highlight(telly-look)) { background-color: color-mix(in srgb, #a89ce4 34%, transparent); color: inherit; }
   .player { position: absolute; inset: 0; background: var(--vid); color: var(--vid-ink); overflow: hidden; user-select: none; -webkit-user-select: none; }
   .player.idle .pic { cursor: none; }
   /* One row and column the size of the player, so the picture fits inside it and never grows past it to its own size. */

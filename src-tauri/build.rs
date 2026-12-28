@@ -3,6 +3,12 @@ use std::process::Command;
 
 fn main() {
     hoshidicts();
+    if std::env::var("CARGO_CFG_TARGET_OS").is_ok_and(|os| os == "linux") {
+        // sherpa-onnx's libraries go in Telly's own folder (tauri.linux.conf.json), beside /usr/bin.
+        println!("cargo:rustc-link-arg-bins=-Wl,-rpath,$ORIGIN/../lib/Telly");
+        // FireRedVAD's ONNX Runtime stays inside Telly: exported, sherpa-onnx would use it instead of its own.
+        println!("cargo:rustc-link-arg-bins=-Wl,--exclude-libs,ALL");
+    }
     // The commands of Telly's own Android plugin (TellyPlugin.kt), which its pages may call.
     let telly = tauri_build::InlinedPlugin::new()
         .commands(&["immersive", "ankiState", "ankiAllow", "addCard", "clip", "keyboard", "installApk", "second", "secondState"])

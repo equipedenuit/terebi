@@ -455,6 +455,64 @@ fn finish(backend: &Backend, job: &MineJob) -> Result<()> {
     Ok(())
 }
 
+/// Adds a card through AnkiConnect for a word looked up with Telly's own
+/// dictionaries (a PC without Hachidori, such as on Linux). `fields` has the
+/// word's own fields and the sentence; the clip of the line and where it's
+/// from are added here, into the fields Settings names.
+pub fn add_word_card(backend: &Backend, episode_id: i64, start: f64, end: f64, text: &str, mut fields: Map<String, Value>) -> Result<Value> {
+    let episode = backend.db.episode(episode_id)?.ok_or_else(|| anyhow!("The episode is no longer in Telly"))?;
+    let show = backend.db.show(episode.show_id)?.ok_or_else(|| anyhow!("The show is no longer in Telly"))?;
+    let url = anki_url(backend);
+    let f = self::fields(backend);
+    let lines = played_lines(backend, episode_id);
+    let line = Line { start, end, text: text.to_string(), ruby: vec![], speaker: String::new(), sign: false };
+    let (from, to) = clip_bounds(&lines, &line, &backend.db.setting_str("clip.padding"));
+    let from = from.max(0.0);
+    let base = format!("telly-{}-e{:02}-{}", slug(&show.title), episode.number, (from * 1000.0) as i64);
+
+    // The clip, when ffmpeg can cut it; the card is added without it otherwise.
+    let tools = backend.tools();
+    let mut with_clip = false;
+    if let (Some(ffmpeg), true) = (tools.ffmpeg.clone(), tools.can_clip) {
+        let (video, audio_index) = if episode.media_state == "ready" && !episode.play_path.is_empty() {
+            (PathBuf::from(&episode.play_path), episode.audio_index)
+        } else {
+            let probe = tools.ffprobe.as_deref().and_then(|p| media::probe(p, std::path::Path::new(&episode.path)).ok());
+            (PathBuf::from(&episode.path), probe.map(|p| media::japanese_audio(&p) as i64).unwrap_or(0))
+        };
+        let clips = std::path::absolute(backend.dirs.clips()).unwrap_or_else(|_| backend.dirs.clips());
+        if let Ok(clip) = clip::cut(&ffmpeg, &video, audio_index, from, to, &clips, &base) {
+            let picture = anki::store_media_file(&url, &format!("{base}.avif"), &clip.picture)?;
+            let audio = anki::store_media_file(&url, &format!("{base}.opus"), &clip.audio)?;
+            fields.insert(f.picture.clone(), Value::String(format!("<img src=\"{picture}\">")));
+            fields.insert(f.audio.clone(), Value::String(format!("[sound:{audio}]")));
+            with_clip = true;
+        }
+    }
+    fields.insert(f.info.clone(), Value::String(format!("{} · E{:02} · {}", show.title, episode.number, clock(from + 0.25))));
+
+    // Only the fields the note type has: AnkiConnect refuses a note with others.
+    let model = crate::own_hachidori::model(backend);
+    let names = anki::model_field_names(&url, &model)?;
+    fields.retain(|name, _| names.iter().any(|n| n == name));
+    let tags = crate::own_hachidori::tags_for(&show.title);
+    // The show's deck is made if it isn't there yet (createDeck leaves one that is).
+    let deck = crate::own_hachidori::deck_for(backend, &show.title);
+    anki::invoke(&url, "createDeck", serde_json::json!({ "deck": deck }))?;
+    let note = serde_json::json!({
+        "deckName": deck,
+        "modelName": model,
+        "fields": fields,
+        "tags": tags,
+        "options": { "allowDuplicate": true },
+    });
+    let id = anki::invoke(&url, "addNote", serde_json::json!({ "note": note }))?;
+    if let Some(id) = id.as_i64() {
+        let _ = backend.log.card(id, &show.title, show.anilist_id, episode.number, now_ms());
+    }
+    Ok(serde_json::json!({ "withClip": with_clip }))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -86,3 +86,23 @@ export async function addPhoneCard(view: PlayerView, line: Line, f: Found): Prom
   await call("phoneCardAdded", { episodeId: view.episode.id, noteId: note }).catch(() => {});
   return { withClip: state.clips, app: state.app };
 }
+
+/** On a PC without Hachidori (Linux): adds a card for the word `f` through
+ *  AnkiConnect, with the line's clip, which the backend cuts (cards.rs add_word_card). */
+export async function addWordCard(view: PlayerView, line: Line, f: Found): Promise<{ withClip: boolean }> {
+  const text = line.text.replace(/\n/g, " ");
+  const at = text.indexOf(f.matched);
+  const sentence = at < 0 ? esc(text) : `${esc(text.slice(0, at))}<b>${esc(f.matched)}</b>${esc(text.slice(at + f.matched.length))}`;
+  const glossaries = f.term.glossaries.map(glossaryHtml);
+  const settings = await call<Record<string, unknown>>("settings");
+  const sentenceField = String(settings["anki.field.sentence"] ?? "").trim() || "Sentence";
+  const fields: Record<string, string> = {
+    Expression: f.term.expression,
+    ExpressionFurigana: furigana(f.term.expression, f.term.reading),
+    ExpressionReading: f.term.reading,
+    MainDefinition: glossaries[0] ?? "",
+    Glossary: glossaries.join(""),
+    [sentenceField]: sentence,
+  };
+  return call<{ withClip: boolean }>("addWordCard", { episodeId: view.episode.id, start: line.start, end: line.end, text: line.text, fields });
+}

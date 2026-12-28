@@ -456,7 +456,7 @@ pub struct Served {
     pub range: Option<(u64, u64, u64)>,
 }
 
-fn mime_of(path: &Path) -> &'static str {
+pub(crate) fn mime_of(path: &Path) -> &'static str {
     match path.extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase).as_deref() {
         Some("mp4" | "m4v") => "video/mp4",
         Some("webm") => "video/webm",
@@ -544,6 +544,12 @@ fn describe_opus(file: &mut std::fs::File, start: u64, bytes: &mut [u8], mime: &
         bytes[..n].copy_from_slice(&described[..n]);
     }
     Ok(())
+}
+
+/// What a media path is answered with (Backend::locate).
+pub enum Located {
+    Reply(Served),
+    File(PathBuf),
 }
 
 fn read_range(path: &Path, range: Option<&str>) -> Result<Served> {
@@ -678,6 +684,9 @@ impl Backend {
             search::start(self.clone());
             crate::update::start(self.clone());
         }
+        // A PC built with Hoshidicts (Linux, where Hachidori can't run) looks words up itself.
+        #[cfg(all(telly_lookups, not(target_os = "android")))]
+        crate::lookups::start(self.clone());
         #[cfg(not(target_os = "android"))]
         let backend = self.clone();
         // The work starts once ffmpeg has said what it can do, so none of it sees half an answer.
@@ -1495,6 +1504,11 @@ impl Backend {
                 let key: String = arg(&args, "key")?;
                 let libraries = if key == "libraries" { crate::library::libraries(self)? } else { Vec::new() };
                 let done = self.set_setting(&key, &args.get("value").cloned().unwrap_or(Value::Null))?;
+                // A new dictionaries folder: Telly's own lookups install what's in it.
+                #[cfg(all(telly_lookups, not(target_os = "android")))]
+                if key == crate::own_hachidori::FOLDER {
+                    crate::lookups::start(self.clone());
+                }
                 // Which cards count as known changed: every share is worked out again.
                 if key.starts_with("known.") {
                     premine::start_shares(self, None);
@@ -1754,6 +1768,22 @@ impl Backend {
             "phoneLibrary" => crate::phone::phone_library(self),
             "phoneCardPlan" => crate::phone::card_plan(self, arg(&args, "episodeId")?, arg(&args, "start")?, arg(&args, "end")?, &arg::<String>(&args, "text")?),
             "phoneCardAdded" => crate::phone::card_added(self, arg(&args, "episodeId")?, arg(&args, "noteId")?),
+            "addWordCard" => crate::cards::add_word_card(
+                self,
+                arg(&args, "episodeId")?,
+                arg(&args, "start")?,
+                arg(&args, "end")?,
+                &arg::<String>(&args, "text")?,
+                arg::<serde_json::Map<String, Value>>(&args, "fields")?,
+            ),
+            // Where videos are served over HTTP (Linux: media_http.rs), or null.
+            "mediaBase" => {
+                #[cfg(target_os = "linux")]
+                let base = crate::media_http::base();
+                #[cfg(not(target_os = "linux"))]
+                let base: Option<&str> = None;
+                Ok(json!(base))
+            }
             "phoneLookUp" => crate::lookups::look_up(self, &arg::<String>(&args, "text")?, arg::<Option<usize>>(&args, "max")?.unwrap_or(6)),
             "pauseDownload" => {
                 torrents::pause(self, arg(&args, "id")?, arg(&args, "paused")?)?;
@@ -1778,8 +1808,17 @@ impl Backend {
 
     /// A file the player or the library asks for: /ep/<id>, /cover/<show id> or /clip/<name>.
     pub fn serve(&self, path: &str, range: Option<&str>) -> Result<Served> {
+        match self.locate(path, range)? {
+            Located::Reply(served) => Ok(served),
+            Located::File(file) => read_range(&file, range),
+        }
+    }
+
+    /// What `serve` answers `path` with: a reply made here, or a file to read
+    /// (which media_http.rs streams on Linux, a range at a time being too short for GStreamer).
+    pub fn locate(&self, path: &str, range: Option<&str>) -> Result<Located> {
         let (path, query) = path.split_once('?').unwrap_or((path, ""));
-        let json_reply = |v: Value| Served { bytes: v.to_string().into_bytes(), mime: "application/json", range: None };
+        let json_reply = |v: Value| Located::Reply(Served { bytes: v.to_string().into_bytes(), mime: "application/json", range: None });
         // Hachidori's engine page asks for the character dictionary, your
         // dictionaries, the Anki setup and premining's questions, and says how
         // each went (own_hachidori.rs).
@@ -1818,7 +1857,7 @@ impl Backend {
                 video
             }
             ["sheet", id] => self.sheet_path(&self.episode_or_err(id.parse().map_err(|_| anyhow!("bad episode"))?)?),
-            ["picture", id, n] => return search::picture(self, id.parse().map_err(|_| anyhow!("bad episode"))?, n.parse().map_err(|_| anyhow!("bad picture"))?),
+            ["picture", id, n] => return search::picture(self, id.parse().map_err(|_| anyhow!("bad episode"))?, n.parse().map_err(|_| anyhow!("bad picture"))?).map(Located::Reply),
             ["cover", id] => {
                 let id = id.parse().map_err(|_| anyhow!("bad show"))?;
                 // The cover as fetched, for the moments before its small copy is made.
@@ -1831,7 +1870,7 @@ impl Backend {
             ["hd", "dictionaries", "file", name] => own_hachidori::dictionary_file(self, name)?,
             _ => return Err(anyhow!("nothing at {path}")),
         };
-        read_range(&file, range)
+        Ok(Located::File(file))
     }
 }
 
