@@ -127,9 +127,12 @@
   async function tapWord(e: MouseEvent, line: Line) {
     if (!ownLookups) return;
     e.stopPropagation();
+    // In the list of lines, another line is outside the popup: it closes it.
+    if (look && upright && line !== look.line) return closeLook();
     const el = e.currentTarget as HTMLElement;
     const at = textAt(el, e.clientX, e.clientY);
     if (at) await lookAt(line, el, at.offset, undefined, false);
+    else if (look) closeLook();
   }
 
   function closeLook() {
@@ -139,6 +142,16 @@
     if (look && resumeAfterLookup && (look.resume || pausedByHover)) video?.play().catch(() => {});
     if (look) pausedByHover = false;
     look = null;
+  }
+
+  /** A press outside closed the popup: what's under it doesn't take that press's click too. */
+  let shielded = $state(false);
+  let shieldTimer: ReturnType<typeof setTimeout> | null = null;
+  function pressOutside() {
+    closeLook();
+    shielded = true;
+    if (shieldTimer) clearTimeout(shieldTimer);
+    shieldTimer = setTimeout(() => (shielded = false), 600);
   }
 
   // ---- a controller in the player (pad.svelte.ts) ---------------------------------------
@@ -842,8 +855,22 @@
   let pressAt: { x: number; y: number } | null = null;
   let dragged = false;
 
+  /** Whether the controls were hidden when the picture was last touched: the touch itself shows them. */
+  let touchedIdle = false;
+  /** Just shown by a touch: what's under the finger isn't pressed by it. */
+  let fresh = $state(false);
+
   function picDown(e: PointerEvent) {
     dragged = false;
+    if (onPhone) {
+      touchedIdle = idle;
+      if (idle && !upright) {
+        fresh = true;
+        setTimeout(() => (fresh = false), 350);
+      }
+      wake();
+      return;
+    }
     if (!app.compact || e.button !== 0) return;
     pressAt = { x: e.clientX, y: e.clientY };
     window.addEventListener("pointerup", () => (pressAt = null), { once: true });
@@ -864,12 +891,11 @@
         jump(side);
         return;
       }
-      const wasIdle = idle;
+      const wasIdle = touchedIdle;
       clickTimer = setTimeout(() => {
         clickTimer = null;
         if (upright) togglePlay();
-        else if (wasIdle) wake();
-        else idle = true;
+        else if (!wasIdle) idle = true;
       }, 230);
       return;
     }
@@ -2282,7 +2308,7 @@
   }
 </script>
 
-<div class="player" class:on-pc={!onPhone} class:idle class:paused class:compact={app.compact} class:upright data-pad-scope={controls ? "" : undefined} onpointermove={wake} role="application" aria-label="Player">
+<div class="player" class:on-pc={!onPhone} class:idle class:fresh class:paused class:compact={app.compact} class:upright data-pad-scope={controls ? "" : undefined} onpointermove={wake} role="application" aria-label="Player">
   <div class="pic" onpointerdown={picDown} onpointermove={picMove} onpointerleave={clearResume} onclick={picClick} ondblclick={picDoubleClick} role="presentation">
     {#if view && view.episode.mediaState === "ready"}
       {#each [0, 1] as k (k)}
@@ -2331,8 +2357,10 @@
     {/if}
   </div>
 
+  {#if look || shielded}
+    <div class="look-scrim" role="presentation" onpointerdown={pressOutside} onclick={() => (shielded = false)}></div>
+  {/if}
   {#if look}
-    <div class="look-scrim" role="presentation" onclick={closeLook}></div>
     {#if !onPhone && !look.error && look.found.length}
       <HachidoriPopup found={look.found} source={look.source} sentence={lineText(look.source).text} offset={look.offset} adding="" onadd={addLookedUpCard} />
     {:else if !(second.on && look.there)}
@@ -2340,7 +2368,7 @@
       <LookupPopup bind:this={popup} found={look.found} error={look.error} onadd={addLookedUpCard} under={upright ? (look.source.closest("li") ?? null) : onPhone ? subsBox : null} />
     {/if}
   {/if}
-  <div class="subs" class:off={!subsOn} class:looking={!!look} class:beside={!onPhone || (second.on && look?.there)} style:--sub-size={subFont} style:--sub-lift="{subLift}%" bind:this={subsBox}>
+  <div class="subs" class:off={!subsOn} class:looking={!!look} style:--sub-size={subFont} style:--sub-lift="{subLift}%" bind:this={subsBox}>
     {#each translated as line (line.start + line.text)}
       <p class="tr-line">{line.speaker ? `(${line.speaker}) ` : ""}{line.text}</p>
     {/each}
@@ -2701,17 +2729,13 @@
 
 <style>
   .look-scrim { position: absolute; inset: 0; z-index: 29; }
-  /* While a word is looked up its line is small along the bottom, over the controls, and the popup has the rest of the screen. */
-  .subs.looking { z-index: 31; bottom: 0; padding: 14px 0 6px; background: linear-gradient(to top, rgba(0, 0, 0, .92) 62%, transparent); }
-  .subs.looking .sub-line { font-size: min(var(--sub-size, 36px), 24px); }
-  /* With a second screen the popup is there, and the line stays where and as big as it was. */
-  .subs.looking.beside { bottom: calc(96px + var(--sub-lift, 0%)); padding: 0; background: none; }
-  .subs.looking.beside .sub-line { font-size: var(--sub-size, 36px); }
+  /* While a word is looked up its line stays where it is, over what closes the popup, so another word can be tapped. */
+  .subs.looking { z-index: 31; }
   /* --mark and --mark-ink, written out: an Android WebView before 111 reads no var() in a highlight, and marks nothing. */
   :global(::highlight(telly-look)) { background-color: #ffd84a; color: #151516; }
   /* On a PC, the clicked word is marked as Hachidori marks it in the browser. */
   .player.on-pc :global(::highlight(telly-look)) { background-color: color-mix(in srgb, #a89ce4 34%, transparent); color: inherit; }
-  .player { position: absolute; inset: 0; background: var(--vid); color: var(--vid-ink); overflow: hidden; user-select: none; -webkit-user-select: none; }
+  .player { position: absolute; inset: 0; background: var(--vid); color: var(--vid-ink); overflow: hidden; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
   .player.idle .pic { cursor: none; }
   /* One row and column the size of the player, so the picture fits inside it and never grows past it to its own size. */
   .pic { position: absolute; inset: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; cursor: pointer; }
@@ -2744,6 +2768,9 @@
   .pctl { pointer-events: none; }
   .pctl > :global(*) { pointer-events: auto; }
   .player.idle:not(.upright) .ptop, .player.idle:not(.upright) .pctl, .player.idle:not(.upright) .pctl > :global(*) { opacity: 0; pointer-events: none; }
+  /* A touch shows them at once. */
+  .player:not(.on-pc, .idle) .ptop, .player:not(.on-pc, .idle) .pctl { transition: none; }
+  .player.fresh:not(.upright) .ptop > :global(*), .player.fresh:not(.upright) .pctl > :global(*) { pointer-events: none; }
   .seekrow { display: flex; align-items: center; gap: 12px; }
   .seek { flex: 1; position: relative; height: 28px; cursor: pointer; touch-action: none; }
   .seek .track { position: absolute; left: 0; right: 0; top: 12px; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, .28); overflow: hidden; }

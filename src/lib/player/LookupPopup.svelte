@@ -4,7 +4,7 @@
   // (lib/dictionary-popup), as the PC shows a word. Its + adds a card, and a
   // word tapped in a definition is looked up in its place. A dictionary that
   // couldn't be installed is said under it. It takes the room above the line
-  // being read (`under`), which the player keeps small at the bottom meanwhile.
+  // being read (`under`), which stays where it is.
   import { onMount, untrack } from "svelte";
   import type { DictionaryPopup } from "$lib/dictionary-popup";
   import { onPhone } from "$lib/phone";
@@ -81,7 +81,7 @@
   let room = $state(0);
   let over = $state(false);
   /** The least height an entry can be read in. */
-  const LEAST = 190;
+  const LEAST = 130;
 
   // The room between the top of the player and the line, kept as either changes size.
   $effect(() => {
