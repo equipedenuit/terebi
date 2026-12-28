@@ -49,6 +49,7 @@ fn answer(backend: &Backend, prefix: &str, request: tiny_http::Request) {
         Ok(Located::File(file)) => stream(request, &file, range.as_deref(), cors),
         Ok(Located::Reply(served)) => {
             let mut r = tiny_http::Response::from_data(served.bytes)
+                .with_chunked_threshold(usize::MAX)
                 .with_header(header("Content-Type", served.mime))
                 .with_header(header("Accept-Ranges", "bytes"));
             for h in cors {
@@ -101,5 +102,7 @@ fn stream(request: tiny_http::Request, file: &std::path::Path, range: Option<&st
         return;
     }
     let body = std::io::BufReader::with_capacity(1 << 20, f.take(length));
-    let _ = request.respond(tiny_http::Response::new(status.into(), headers, body, Some(length as usize), None));
+    // With its length said: tiny_http sends anything longer than 32 KB in chunks
+    // otherwise, and GStreamer can neither seek in those nor tell how long they are.
+    let _ = request.respond(tiny_http::Response::new(status.into(), headers, body, Some(length as usize), None).with_chunked_threshold(usize::MAX));
 }

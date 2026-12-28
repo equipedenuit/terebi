@@ -1968,7 +1968,7 @@ fn keep_beside(backend: &Backend, episode: &Episode, own: &[jimaku::Local]) -> R
 /// it is, unless the rip's English lines, once kept, say it's plainly out of
 /// time with the rip: then its lines are moved where those say (see `retimed`).
 fn keep_beside_file(backend: &Backend, episode: &Episode, file: &jimaku::Local, own: &[jimaku::Local]) -> Result<()> {
-    let lines = japanese_lines(&file.path, &file.name)?;
+    let (lines, _) = japanese_lines(&file.path, &file.name)?;
     let mut tried: Vec<Tried> = own.iter().map(|f| Tried { name: f.name.clone(), path: f.path.to_string_lossy().into_owned(), score: 0.0, offset_ms: 0, error: String::new(), beside: true }).collect();
     if let Some(timing) = english_timing(backend, episode) {
         if let Some(synced) = retimed(&lines, &timing) {
@@ -2052,7 +2052,7 @@ fn time_beside(backend: &Backend, episode: &Episode) {
     }
     let own = beside(episode);
     let Some(file) = own.iter().find(|f| f.name == episode.subs_file) else { return };
-    let out = japanese_lines(&file.path, &file.name).ok().zip(english_timing(backend, episode)).is_some_and(|(lines, timing)| retimed(&lines, &timing).is_some());
+    let out = japanese_lines(&file.path, &file.name).ok().zip(english_timing(backend, episode)).is_some_and(|((lines, _), timing)| retimed(&lines, &timing).is_some());
     if out {
         let _ = keep_beside_file(backend, episode, file, &own);
     }
@@ -2226,7 +2226,7 @@ fn keep_own(backend: &Backend, episode: &Episode, own: &[jimaku::Local], timing:
         }
     }
     let Some((file, synced, _)) = best else { return Ok(false) };
-    let lines = japanese_lines(&file.path, &file.name)?;
+    let (lines, _) = japanese_lines(&file.path, &file.name)?;
     crate::util::write_whole(&tried_path(backend, episode.id), serde_json::to_vec(&tried)?)?;
     let detail = format!("in sync {AS_IT_IS} · matched to {}", timing.against);
     // Kept unless you picked a file meanwhile.
@@ -2240,29 +2240,32 @@ fn keep_own(backend: &Backend, episode: &Episode, own: &[jimaku::Local], timing:
 /// Syncs one file to the episode's timing (its own subtitles or its speech),
 /// with how it compares with the others (see `matching::better`).
 pub fn sync_file(path: &Path, name: &str, timing: &Timing, video: &str) -> Result<(sync::Synced, matching::Fit)> {
-    let lines = japanese_lines(path, name)?;
+    let (lines, mixed) = japanese_lines(path, name)?;
     let own = is_the_timing(&lines, timing);
     let synced = if own { as_timed(&lines, timing) } else { sync_to(&lines, timing) };
-    let fit = fit_of(&synced, &lines, own || matching::made_for(name, video));
+    let fit = fit_of(&synced, &lines, own || matching::made_for(name, video), mixed);
     Ok((synced, fit))
 }
 
 /// The same file cut into pieces (see `sync_to_in_pieces`), for one that
 /// didn't sync with one shift (at `ratio`). None if the pieces don't fit.
 pub fn sync_file_in_pieces(path: &Path, name: &str, ratio: f64, timing: &Timing, video: &str) -> Result<Option<(sync::Synced, matching::Fit)>> {
-    let lines = japanese_lines(path, name)?;
+    let (lines, mixed) = japanese_lines(path, name)?;
     Ok(sync_to_in_pieces(&lines, ratio, timing).map(|synced| {
-        let fit = fit_of(&synced, &lines, matching::made_for(name, video));
+        let fit = fit_of(&synced, &lines, matching::made_for(name, video), mixed);
         (synced, fit)
     }))
 }
 
-fn japanese_lines(path: &Path, name: &str) -> Result<Vec<Line>> {
-    subs::japanese(subs::parse(name, &std::fs::read(path)?)?).ok_or_else(|| anyhow!("not Japanese"))
+/// A file's Japanese lines, and whether it had Chinese ones among them.
+fn japanese_lines(path: &Path, name: &str) -> Result<(Vec<Line>, bool)> {
+    let lines = subs::parse(name, &std::fs::read(path)?)?;
+    let mixed = subs::mixes_chinese(&lines);
+    Ok((subs::japanese(lines).ok_or_else(|| anyhow!("not Japanese"))?, mixed))
 }
 
-fn fit_of(synced: &sync::Synced, lines: &[Line], made_for: bool) -> matching::Fit {
-    matching::Fit { score: synced.score, quality: subs::quality(lines), offset_ms: synced.offset_ms, z: synced.standing.above, made_for, cut: synced.cut }
+fn fit_of(synced: &sync::Synced, lines: &[Line], made_for: bool, mixed: bool) -> matching::Fit {
+    matching::Fit { score: synced.score, quality: subs::quality(lines), offset_ms: synced.offset_ms, z: synced.standing.above, made_for, cut: synced.cut, mixed }
 }
 
 /// Whether `lines` are the subtitles `timing` was read from: the rip's own
@@ -2324,11 +2327,11 @@ pub fn pick_subtitles(files: &[jimaku::Local], pool: &[jimaku::Local], timing: &
     let mut tried: Vec<Tried> = Vec::new();
     let mut best: Option<Pick> = None;
     // The files that synced, with the speed change each took.
-    let mut synced_files: Vec<(jimaku::Local, f64)> = Vec::new();
+    let mut synced_files: Vec<(jimaku::Local, f64, bool)> = Vec::new();
     let mut consider = |file: &jimaku::Local, tried: &mut Vec<Tried>, best: &mut Option<Pick>| match sync_file(&file.path, &file.name, timing, video) {
         Ok((synced, fit)) => {
             tried.push(Tried { name: file.name.clone(), path: file.path.to_string_lossy().into_owned(), score: synced.score, offset_ms: synced.offset_ms, error: String::new(), beside: false });
-            synced_files.push((file.clone(), synced.ratio));
+            synced_files.push((file.clone(), synced.ratio, fit.mixed));
             if best.as_ref().is_none_or(|b| matching::better(&fit, &b.fit)) {
                 *best = Some(Pick { synced, fit, name: file.name.clone(), filed_as: file.episode });
             }
@@ -2355,8 +2358,13 @@ pub fn pick_subtitles(files: &[jimaku::Local], pool: &[jimaku::Local], timing: &
             consider(file, &mut tried, &mut best);
         }
     }
-    if best.as_ref().is_none_or(|b| b.fit.score < GOOD_SYNC) {
-        for (i, (file, ratio)) in synced_files.iter().enumerate() {
+    // A Chinese fansub's file fits: the others get this second chance too.
+    let unsure = best.as_ref().is_none_or(|b| b.fit.score < GOOD_SYNC);
+    if unsure || best.as_ref().is_some_and(|b| b.fit.mixed) {
+        for (i, (file, ratio, mixed)) in synced_files.iter().enumerate() {
+            if !unsure && *mixed {
+                continue;
+            }
             progress("Syncing subtitles for", i as f64 / synced_files.len() as f64);
             let Ok(Some((synced, fit))) = sync_file_in_pieces(&file.path, &file.name, *ratio, timing, video) else { continue };
             if let Some(t) = tried.iter_mut().find(|t| Path::new(&t.path) == file.path) {
@@ -2371,23 +2379,24 @@ pub fn pick_subtitles(files: &[jimaku::Local], pool: &[jimaku::Local], timing: &
 }
 
 /// Looks once more for subtitles for the episodes whose kept lines aren't
-/// Japanese: Telly took Chinese subtitles for Japanese ones before (see
-/// `subs::is_japanese`).
+/// all Japanese: Telly took Chinese subtitles for Japanese ones before (see
+/// `subs::is_japanese`), then kept Chinese lines among Japanese ones (see
+/// `subs::is_chinese`). A file chosen by hand stays.
 fn drop_other_languages(backend: &Backend) {
-    if backend.db.setting_i64("subs.japanese", 0) >= 1 {
+    if backend.db.setting_i64("subs.japanese", 0) >= 2 {
         return;
     }
     for episode in backend.db.all_episodes().unwrap_or_default() {
-        if !matches!(episode.subs_state.as_str(), "synced" | "check" | "manual") {
+        if !matches!(episode.subs_state.as_str(), "synced" | "check" | "manual") || episode.subs_detail.contains(BY_HAND) {
             continue;
         }
         let lines = read_lines(backend, episode.id);
-        if !lines.is_empty() && !subs::is_japanese(&lines) {
+        if !lines.is_empty() && (!subs::is_japanese(&lines) || lines.iter().any(|l| subs::is_chinese(&l.text))) {
             let _ = std::fs::remove_file(lines_path(backend, episode.id));
             let _ = backend.db.set_subs_state(episode.id, "pending", "");
         }
     }
-    let _ = backend.db.set_setting("subs.japanese", &serde_json::json!(1));
+    let _ = backend.db.set_setting("subs.japanese", &serde_json::json!(2));
 }
 
 /// Once OpenRouter has a key, looks once more for subtitles for the episodes
@@ -2494,7 +2503,7 @@ fn place_by_words(tried: &[Tried], heard: &[Vec<Line>]) -> Option<(Vec<Line>, he
     let (mut lines, placed, name) = tried
         .iter()
         .filter_map(|t| {
-            let lines = japanese_lines(Path::new(&t.path), &t.name).ok()?;
+            let (lines, _) = japanese_lines(Path::new(&t.path), &t.name).ok()?;
             let placed = heard::place(&lines, heard)?;
             Some((lines, placed, t.name.clone()))
         })
@@ -2713,6 +2722,7 @@ pub fn use_file(backend: &Backend, episode: &Episode, path: &Path, name: &str) -
     }
     // Read before the rip is, which can take minutes: a file that can't be read says so at once.
     let lines = subs::parse(name, &std::fs::read(path)?)?;
+    let lines = subs::japanese(lines.clone()).unwrap_or(lines);
     let tools = backend.tools();
     let (Some(ffmpeg), Some(ffprobe)) = (tools.ffmpeg, tools.ffprobe) else {
         return Err(anyhow!("FFmpeg is needed. Select it in Settings."));

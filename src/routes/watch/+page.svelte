@@ -665,10 +665,15 @@
     return 0;
   }
 
+  /** How long the episode is: the player may say Infinity (or nothing) for a file it streams. */
+  function lengthOf(v: HTMLVideoElement): number {
+    return Number.isFinite(v.duration) && v.duration > 0 ? v.duration : (view?.episode.duration ?? 0);
+  }
+
   function onLoaded() {
     if (!video) return;
     if (view) pickAudio(video, view.listedAudio);
-    duration = video.duration || view?.episode.duration || 0;
+    duration = lengthOf(video);
     const reload = reloadAt;
     reloadAt = null;
     const at = reload ? reload.t : startAt();
@@ -998,7 +1003,7 @@
 
   function seekTo(seconds: number) {
     if (!video) return;
-    video.currentTime = Math.max(0, Math.min(seconds, (duration || video.duration || 0) - 0.1));
+    video.currentTime = Math.max(0, Math.min(seconds, (duration || lengthOf(video)) - 0.1));
     lastT = video.currentTime;
     now = video.currentTime;
   }
@@ -2160,7 +2165,7 @@
             firstFrame();
             finish();
           }}
-          ondurationchange={() => k === showing && video && (duration = video.duration)}
+          ondurationchange={() => k === showing && video && (duration = lengthOf(video))}
           onerror={() => {
             if (k !== showing) return void (ahead = null);
             // Android's WebView can send an error and then play: there, only an error still there a moment later counts.
@@ -2317,6 +2322,7 @@
             <button type="button" class="set-row file" class:on={i === view.audioTrack} role="menuitemradio" aria-checked={i === view.audioTrack} onclick={() => useAudio(i)}><span>{name}</span></button>
           {/each}
         {:else}
+          {#if view.tried.length}<button type="button" class="set-row" onclick={() => (menu = "file")}><span>Subtitle file</span><small>{view.episode.subsFile}</small><Icon name="chevron" /></button>{/if}
           {#if !upright}
             {@render onOff("Subtitles", subsOn, toggleSubs)}
             {@render stepper("Size", String(subSize), () => resizeSubs(-1), () => resizeSubs(1), subSize <= SUB_SIZES[0], subSize >= SUB_SIZES[SUB_SIZES.length - 1])}
@@ -2325,7 +2331,6 @@
           {/if}
           {@render stepper("Timing", `${nudge > 0 ? "+" : ""}${(nudge / 1000).toFixed(1)} s`, () => setNudge(nudge - 100), () => setNudge(nudge + 100))}
           {@render stepper("Timing from here on", "0.5 s", () => lateFromHere(-500), () => lateFromHere(500))}
-          {#if view.tried.length}<button type="button" class="set-row" onclick={() => (menu = "file")}><span>Subtitle file</span><small>{view.episode.subsScore === null ? "" : `${Math.round(view.episode.subsScore * 100)}%`}</small><Icon name="chevron" /></button>{/if}
           {@render onOff("Resume when the dictionary is closed", resumeAfterLookup, toggleResume)}
           {@render stepper("Speed", `${rate.toFixed(1)}×`, () => setRate(rate - 0.1), () => setRate(rate + 0.1), rate <= 0.5, rate >= 2)}
           {@render onOff("Boost dialogue", boost, toggleBoost)}

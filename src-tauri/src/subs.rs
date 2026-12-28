@@ -413,12 +413,49 @@ pub fn is_japanese(lines: &[Line]) -> bool {
     (kana + kanji_alone) * 2 > dialogue.len() && kana >= kanji_alone * 3
 }
 
-/// The Japanese of a file's lines: all of them when they're Japanese, and only
+/// Whether a line is Chinese and can't be Japanese: no kana, and a character
+/// Japanese text doesn't use, as simplified ones (这, 恶) or Chinese pronouns
+/// and particles. Lines all in kanji that could be either (大丈夫) aren't.
+pub fn is_chinese(text: &str) -> bool {
+    const WORDS: &str = "你们們吗嗎呢吧很谁怎么麼什没她这哪";
+    if text.chars().any(is_kana) {
+        return false;
+    }
+    let mut buffer = [0u8; 4];
+    text.chars().filter(|&c| is_kanji(c)).any(|c| {
+        WORDS.contains(c) || encoding_rs::SHIFT_JIS.encode(c.encode_utf8(&mut buffer)).2
+    })
+}
+
+/// Whether a line without kana, in a file that mixes Chinese in, is likely
+/// Chinese: it has words that are rare in Japanese all in kanji (我知道了).
+fn reads_chinese(text: &str) -> bool {
+    !text.chars().any(is_kana)
+        && (text.contains(['我', '想', '像', '赶', '决', '好', '的', '，']) || text.contains("可以") || (text.ends_with('了') && !["終了", "完了", "満了"].iter().any(|w| text.ends_with(w))))
+}
+
+/// Whether a file mixes Chinese into its lines (over 1 in 50): a Chinese
+/// fansub's, with its credits, notes and lines it left untranslated.
+pub fn mixes_chinese(lines: &[Line]) -> bool {
+    lines.iter().filter(|l| is_chinese(&l.text)).count() * 50 > lines.len()
+}
+
+/// The Japanese of a file's lines: all of them when they're Japanese (but for
+/// a Chinese fansub's few lines in Chinese), and only
 /// those with kana when each comes with its translation (Chinese fansubs').
 /// That leaves out the few Japanese lines all in kanji (2 to 3 in 100), which
 /// can't be told from Chinese. None when the file is in another language.
 pub fn japanese(mut lines: Vec<Line>) -> Option<Vec<Line>> {
     if is_japanese(&lines) {
+        if mixes_chinese(&lines) {
+            lines.retain(|l| !reads_chinese(&l.text));
+        }
+        lines.retain(|l| !is_chinese(&l.text));
+        // A file with each line in English too: those go as well.
+        let english = |l: &Line| !l.text.chars().any(|c| is_kana(c) || is_kanji(c)) && l.text.chars().any(|c| c.is_ascii_alphabetic());
+        if lines.iter().filter(|l| english(l)).count() * 5 > lines.len() {
+            lines.retain(|l| !english(l));
+        }
         return Some(lines);
     }
     let dialogue = lines.iter().filter(|l| !l.sign).count();
@@ -475,6 +512,14 @@ mod tests {
         assert!(is_japanese(&lines(&["前回と今回の分だ", "ラッキー", "ああ　ありがと", "了解"])));
         assert!(!is_japanese(&lines(&["春日同學", "聞起來…", "有洗髮精的香味", "沒有什麼？"])));
         assert_eq!(japanese(lines(&["春日同學", "聞起來…", "有洗髮精的香味", "沒有什麼？"])), None);
+        // A few Chinese lines left in Japanese ones go; those all in kanji stay.
+        let some = lines(&["これはこれは大魔王サタン様", "可恶 区区人类！", "我知道了", "問答無用", "お前か", "そうだ", "行くぞ", "はい", "いいえ", "待って", "ありがとう", "いらっしゃいませ"]);
+        assert!(mixes_chinese(&some));
+        let kept = japanese(some).unwrap();
+        assert!(kept.len() == 10 && kept.iter().all(|l| !l.text.contains(['恶', '我'])) && !mixes_chinese(&kept));
+        // So do a file's English lines, when it has each line in both.
+        let english = lines(&["お前か", "Is that you?", "そうだ", "Yes.", "行くぞ", "Let's go!", "何？", "はい"]);
+        assert_eq!(japanese(english), Some(lines(&["お前か", "そうだ", "行くぞ", "何？", "はい"])));
         // Each line in Japanese, then in Chinese: the Japanese ones are kept.
         let both = lines(&["ほら　待たせたな", "給 讓你們久等了", "前回と今回の分だ", "這是上次和這次的份"]);
         assert!(!is_japanese(&both));

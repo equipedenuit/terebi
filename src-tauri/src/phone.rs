@@ -539,9 +539,9 @@ fn send_file(path: &Path, range: Option<&str>, mime: &str) -> Result<tiny_http::
         Some(start) if start < total => {
             file.seek(SeekFrom::Start(start))?;
             headers.push(header("Content-Range", &format!("bytes {start}-{}/{total}", total - 1)));
-            Ok(tiny_http::Response::new(206.into(), headers, file, Some((total - start) as usize), None).boxed())
+            Ok(tiny_http::Response::new(206.into(), headers, file, Some((total - start) as usize), None).with_chunked_threshold(usize::MAX).boxed())
         }
-        _ => Ok(tiny_http::Response::new(200.into(), headers, file, Some(total as usize), None).boxed()),
+        _ => Ok(tiny_http::Response::new(200.into(), headers, file, Some(total as usize), None).with_chunked_threshold(usize::MAX).boxed()),
     }
 }
 
