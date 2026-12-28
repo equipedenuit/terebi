@@ -56,11 +56,11 @@ const AHEAD: usize = 3;
 /// The PC's address the phone tries first, when it was built with one.
 const BUILT_FOR: Option<&str> = option_env!("TELLY_PC");
 /// What a phone may ask of the PC's backend: what its pages show, and downloading.
-const PC_COMMANDS: [&str; 27] = [
+const PC_COMMANDS: [&str; 29] = [
     "library", "show", "showAbout", "activity", "queue", "searchAnilist", "searchNyaa", "everyEpisode", "placeDownload", "download",
     "downloads", "pauseDownload", "removeDownload", "follow", "searchShows", "searchPicks", "recommendations", "chartPage",
     "hideRecommendation", "unhideRecommendation", "stats", "showStats", "markWatched", "retrySubs",
-    "planned", "addPlanned", "removePlanned",
+    "planned", "addPlanned", "removePlanned", "subtitleFiles", "useTried",
 ];
 /// Those whose last answer the phone keeps, to show while the PC is out of reach.
 const KEPT: [&str; 6] = ["library", "show", "showAbout", "stats", "showStats", "planned"];
@@ -929,6 +929,10 @@ pub fn pc_call(backend: &Arc<Backend>, cmd: &str, args: &Value) -> Result<Value>
             }
             follow_now(backend);
         }
+        // The lines of the file just chosen on the PC come to the phone.
+        "useTried" => {
+            synced_library(backend)?;
+        }
         "markWatched" => {
             if let (Some(id), Some(watched)) = (args["id"].as_i64(), args["watched"].as_bool()) {
                 if backend.db.episode(id)?.is_some() {
@@ -1699,7 +1703,9 @@ mod tests {
         let (pc, dir) = library("called");
         let pc = Arc::new(pc);
         assert!(called(&pc, &json!({ "cmd": "library", "args": {} })).is_ok());
-        for cmd in ["settings", "setSetting", "removeShow", "moveData", ""] {
+        // Only a file the PC tried itself, not any path on it.
+        assert!(called(&pc, &json!({ "cmd": "useTried", "args": { "id": 1, "path": "/etc/passwd" } })).unwrap_err().to_string().contains("not one of"));
+        for cmd in ["settings", "setSetting", "useSubtitle", "removeShow", "moveData", ""] {
             assert!(called(&pc, &json!({ "cmd": cmd, "args": {} })).unwrap_err().to_string().contains("can’t ask"), "{cmd}");
         }
         drop(pc);

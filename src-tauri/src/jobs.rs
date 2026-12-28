@@ -2739,6 +2739,12 @@ pub fn use_file(backend: &Backend, episode: &Episode, path: &Path, name: &str) -
     let state = if synced.score >= GOOD_SYNC { "synced" } else { "check" };
     let detail = format!("{} · matched to {} · {BY_HAND}", describe(&synced), timing.against);
     backend.db.set_subs(episode.id, state, &detail, name, Some(synced.score), Some(synced.offset_ms))?;
+    // The list says how it fits now: it may fit cut into pieces, which finding the subtitles didn't try.
+    let mut tried = read_tried(backend, episode.id);
+    if let Some(t) = tried.iter_mut().find(|t| Path::new(&t.path) == path) {
+        (t.score, t.offset_ms) = (synced.score, synced.offset_ms);
+        crate::util::write_whole(&tried_path(backend, episode.id), serde_json::to_vec(&tried)?)?;
+    }
     crate::premine::prepare(backend, episode.id);
     Ok(())
 }

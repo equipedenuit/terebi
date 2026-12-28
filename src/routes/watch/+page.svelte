@@ -1057,13 +1057,29 @@
     }
   }
 
+  /** The subtitle files to choose from; on the phone, the PC knows them. */
+  let filesError = $state("");
+  async function openFiles() {
+    menu = "file";
+    if (!onPhone || !view) return;
+    filesError = "";
+    const id = view.episode.id;
+    try {
+      const files = await call<PlayerView["tried"]>("subtitleFiles", { id });
+      if (view?.episode.id === id) view.tried = files;
+    } catch (e) {
+      if (!view?.tried.length) filesError = errorText(e);
+    }
+  }
+
   async function useFile(path: string, name: string) {
     if (!view) return;
     menu = "";
     toast({ key: "resync", state: "working", title: "Syncing another file", text: name });
     const id = view.episode.id;
     try {
-      const v = await call<PlayerView>("useSubtitle", { id, path, name });
+      if (onPhone) await call("useTried", { id, path });
+      const v = await (onPhone ? call<PlayerView>("episode", { id }) : call<PlayerView>("useSubtitle", { id, path, name }));
       // Another episode is open now (the next started meanwhile): the file is that one's all the same.
       if (view?.episode.id !== id) return toast({ key: "resync", state: "done", title: "Subtitles changed", text: name });
       // An explanation is of a line by its place, which another file gives to another line.
@@ -2316,13 +2332,15 @@
             <button type="button" class="set-row file" class:on={f.name === view.episode.subsFile} title={f.name} onclick={() => useFile(f.path, f.name)} disabled={!!f.error}>
               <span>{f.name}</span><small>{f.error ? "Unreadable" : f.beside ? "Own file" : `${Math.round(f.score * 100)}%`}</small>
             </button>
+          {:else}
+            <p class="tx-empty">{filesError || "Loading…"}</p>
           {/each}
         {:else if menu === "audio"}
           {#each view.audio as name, i (i)}
             <button type="button" class="set-row file" class:on={i === view.audioTrack} role="menuitemradio" aria-checked={i === view.audioTrack} onclick={() => useAudio(i)}><span>{name}</span></button>
           {/each}
         {:else}
-          {#if view.tried.length}<button type="button" class="set-row" onclick={() => (menu = "file")}><span>Subtitle file</span><small>{view.episode.subsFile}</small><Icon name="chevron" /></button>{/if}
+          {#if view.tried.length || onPhone}<button type="button" class="set-row" onclick={openFiles}><span>Subtitle file</span><small>{view.episode.subsFile}</small><Icon name="chevron" /></button>{/if}
           {#if !upright}
             {@render onOff("Subtitles", subsOn, toggleSubs)}
             {@render stepper("Size", String(subSize), () => resizeSubs(-1), () => resizeSubs(1), subSize <= SUB_SIZES[0], subSize >= SUB_SIZES[SUB_SIZES.length - 1])}

@@ -1541,6 +1541,13 @@ impl Backend {
                 jobs::use_file(self, &episode, Path::new(&path), &name)?;
                 self.episode_view(episode.id)
             }
+            // The same from the phone: one of the files tried, not any path on the PC.
+            "useTried" => {
+                let (id, path) = (arg::<i64>(&args, "id")?, arg::<String>(&args, "path")?);
+                let tried = jobs::read_tried(self, id).into_iter().find(|t| t.path == path).ok_or_else(|| anyhow!("This file is not one of the episode’s"))?;
+                jobs::use_file(self, &self.episode_or_err(id)?, Path::new(&tried.path), &tried.name)?;
+                Ok(json!({}))
+            }
             "nudge" => {
                 let id: i64 = arg(&args, "id")?;
                 self.db.set_nudge(id, arg(&args, "ms")?)?;

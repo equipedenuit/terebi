@@ -12,7 +12,7 @@ const ON_PC = new Set([
   "library", "show", "showAbout", "activity", "queue", "searchAnilist", "searchNyaa", "everyEpisode", "placeDownload", "download",
   "downloads", "pauseDownload", "removeDownload", "follow", "searchShows", "searchPicks", "recommendations", "chartPage",
   "hideRecommendation", "unhideRecommendation", "stats", "showStats", "markWatched", "retrySubs",
-  "planned", "addPlanned", "removePlanned",
+  "planned", "addPlanned", "removePlanned", "subtitleFiles", "useTried",
 ]);
 
 export async function call<T>(cmd: string, args: Record<string, unknown> = {}): Promise<T> {
