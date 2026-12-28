@@ -68,7 +68,7 @@ CREATE VIRTUAL TABLE line_text USING fts5(
   tokenize = 'trigram case_sensitive 1'
 );
 -- Whether an episode's lines are in line_text. Those put in before it was
--- there go in in the background as Telly starts (catch_up); until every
+-- there go in in the background as Terebi starts (catch_up); until every
 -- episode's are, a text is looked for line by line.
 ALTER TABLE indexed ADD COLUMN text INTEGER NOT NULL DEFAULT 0;
 "];

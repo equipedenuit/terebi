@@ -94,7 +94,7 @@ fn wait_within(child: &mut std::process::Child, limit: std::time::Duration) -> s
             let _ = child.kill();
             let _ = child.wait();
             let minutes = limit.as_secs().div_ceil(60);
-            return Err(std::io::Error::new(std::io::ErrorKind::TimedOut, format!("it was still running after {minutes} minutes, and Telly stopped it")));
+            return Err(std::io::Error::new(std::io::ErrorKind::TimedOut, format!("it was still running after {minutes} minutes, and Terebi stopped it")));
         }
         std::thread::sleep(pause);
         pause = (pause * 2).min(std::time::Duration::from_millis(100));

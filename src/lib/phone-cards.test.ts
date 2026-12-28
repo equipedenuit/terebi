@@ -12,7 +12,7 @@ describe("a card added on the phone", () => {
   const line = { start: 5, end: 7, text: "学校へ行く" } as Line;
   const word = { matched: "学校", term: { expression: "学校", reading: "がっこう", glossaries: [] } } as unknown as Found;
   const fields = { sentence: "Sentence", picture: "Picture", audio: "SentenceAudio", info: "MiscInfo" };
-  const plan = { picture: "", audio: "", pictureArgs: [], audioArgs: [], model: "Lapis", deck: "Telly", tags: [], fields, info: "" };
+  const plan = { picture: "", audio: "", pictureArgs: [], audioArgs: [], model: "Lapis", deck: "Terebi", tags: [], fields, info: "" };
   const noted = () => vi.mocked(call).mock.calls.filter(([cmd]) => cmd === "phoneCardAdded").map(([, args]) => args);
   let anki: () => Promise<unknown>;
 

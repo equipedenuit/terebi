@@ -18,7 +18,7 @@
   --shadow-lg: 0 18px 48px -16px rgba(0, 0, 0, .34), 0 0 0 1px rgba(0, 0, 0, .06);
   --logo-bg: #c2410c; --logo-fg: #ffffff;
   --vid: #050506; --vid-bar: #0d0d0f; --vid-ink: #f2f2f0; --vid-ink-2: rgba(242, 242, 240, .66); --vid-panel: #1e1e1e;
-  --vid-edge: rgba(255, 255, 255, .1); --vid-hover: rgba(255, 255, 255, .1); --vid-ok: #7fdc98; --vid-warn: #f0c060;
+  --vid-edge: rgba(255, 255, 255, .1); --vid-hover: rgba(255, 255, 255, .1); --vid-ok: #7fdc98; --vid-warn: #f0c060; --vid-accent: #f0915a;
   --sub-ink: #ffffff; --sub-edge: #000000;
   --font-ui: "Instrument Sans", "Zen Kaku Gothic New", "Noto Sans CJK JP", "Noto Sans JP", system-ui, sans-serif;
   --font-display: var(--font-ui);

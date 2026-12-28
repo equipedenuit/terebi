@@ -1806,7 +1806,7 @@ impl Backend {
                 torrents::remove(self, arg(&args, "id")?)?;
                 Ok(torrents::view(self))
             }
-            _ => Err(anyhow!("Telly doesn’t know the request \"{cmd}\"")),
+            _ => Err(anyhow!("Terebi doesn’t know the request \"{cmd}\"")),
         }
     }
 

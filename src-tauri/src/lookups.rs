@@ -176,7 +176,7 @@ fn install(backend: &Backend) -> Result<()> {
     if let (Some(name), Some(revision)) = (trying["name"].as_str(), trying["revision"].as_str()) {
         if tried(name, revision) >= TRIES {
             failed.insert(name.to_string(), json!(revision));
-            said = format!("{name} closed Telly each time it was being installed, so it’s left out.");
+            said = format!("{name} closed Terebi each time it was being installed, so it’s left out.");
         }
     }
 
@@ -200,7 +200,7 @@ fn install(backend: &Backend) -> Result<()> {
                 changed = true;
             } else {
                 failed.insert(name.clone(), json!(revision));
-                said = format!("{name} couldn’t be opened: this Telly reads another version of Hoshidicts’ dictionaries.");
+                said = format!("{name} couldn’t be opened: this Terebi reads another version of Hoshidicts’ dictionaries.");
             }
             continue;
         }
@@ -582,7 +582,7 @@ mod engine {
     use std::path::{Path, PathBuf};
 
     pub fn import(_file: &Path, _into: &Path) -> Result<String> {
-        Err(anyhow!("this Telly was built without its dictionary engine"))
+        Err(anyhow!("this Terebi was built without its dictionary engine"))
     }
 
     pub struct Engine;

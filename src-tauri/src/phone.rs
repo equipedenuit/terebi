@@ -767,7 +767,7 @@ fn forgotten(backend: &Backend) -> anyhow::Error {
 }
 
 fn unreachable(address: &str, e: impl std::fmt::Display) -> anyhow::Error {
-    anyhow!("Could not reach the PC at {address}. Telly must be open on it, and Tailscale connected on both. ({e})")
+    anyhow!("Could not reach the PC at {address}. Terebi must be open on it, and Tailscale connected on both.")
 }
 
 /// Asks the PC: GET, or POST when there's a body.
@@ -828,7 +828,7 @@ fn phone_name() -> String {
             return model;
         }
     }
-    "Telly on your phone".into()
+    "Terebi on your phone".into()
 }
 
 /// Connects the phone to the PC of its own Tailscale account, with no code:
@@ -836,7 +836,7 @@ fn phone_name() -> String {
 /// one found on the Wi-Fi.
 pub fn connect(backend: &Backend, address: Option<&str>) -> Result<Value> {
     let mut tried: Vec<String> = Vec::new();
-    let mut error = anyhow!("No PC was found. Telly must be open on it, and Tailscale connected on both.");
+    let mut error = anyhow!("No PC was found. Terebi must be open on it, and Tailscale connected on both.");
     let mut attempt = |address: &str| -> Option<Value> {
         let address = address.trim().trim_start_matches("http://").trim_end_matches('/');
         let address = if address.contains(':') { address.to_string() } else { format!("{address}:{PORT}") };
@@ -854,7 +854,7 @@ pub fn connect(backend: &Backend, address: Option<&str>) -> Result<Value> {
                 // A Telly from before Tailscale was enough asks for a code.
                 error = match value["error"].as_str() {
                     Some(said) if said.contains("Tailscale") => anyhow!("{said}"),
-                    _ => anyhow!("Telly on the PC is an older version. Install the new version on it."),
+                    _ => anyhow!("Terebi on the PC is an older version. Install the new version on it."),
                 };
             }
             Err(e) => error = unreachable(&address, e),
@@ -1923,8 +1923,8 @@ mod tests {
         assert!(!paired(&pc, Some(&thor)) && paired(&pc, Some(&again)) && paired(&pc, Some(&pixel)));
         assert_eq!(sharing_state(&pc)["phones"].as_array().unwrap().len(), 2);
         // An older Telly says no id, and takes the place of the one of its name.
-        let old = token(pair(&pc, &json!({ "code": "123456", "name": "Telly on your phone" })).unwrap());
-        let older = token(pair(&pc, &json!({ "code": "123456", "name": "Telly on your phone" })).unwrap());
+        let old = token(pair(&pc, &json!({ "code": "123456", "name": "Terebi on your phone" })).unwrap());
+        let older = token(pair(&pc, &json!({ "code": "123456", "name": "Terebi on your phone" })).unwrap());
         assert!(!paired(&pc, Some(&old)) && paired(&pc, Some(&older)) && paired(&pc, Some(&pixel)));
         drop(pc);
         let _ = std::fs::remove_dir_all(dir);
@@ -1961,9 +1961,9 @@ mod tests {
         assert!(!paired(&pc, Some(&again)) && !paired(&pc, Some(&pixel)) && !phone_dir(&pc).exists());
 
         // One paired by an older Telly, which said no id, goes by its name.
-        let old = token(pair(&pc, &json!({ "code": code(), "name": "Telly on your phone" })).unwrap());
-        assert_eq!(sharing_state(&pc)["phones"][0]["id"], "Telly on your phone");
-        forget_phone(&pc, "Telly on your phone").unwrap();
+        let old = token(pair(&pc, &json!({ "code": code(), "name": "Terebi on your phone" })).unwrap());
+        assert_eq!(sharing_state(&pc)["phones"][0]["id"], "Terebi on your phone");
+        forget_phone(&pc, "Terebi on your phone").unwrap();
         assert!(!paired(&pc, Some(&old)));
         drop(pc);
         let _ = std::fs::remove_dir_all(dir);

@@ -121,7 +121,7 @@ fn query_as(q: &str, variables: Value, token: Option<&str>) -> Result<Value> {
     let mut response = request.send_json(&body).map_err(|e| anyhow!("AniList is not reachable ({e})"))?;
     let status = response.status().as_u16();
     if status == 429 {
-        return Err(anyhow!("AniList asked Telly to slow down. Try again in a minute."));
+        return Err(anyhow!("AniList asked Terebi to slow down. Try again in a minute."));
     }
     let answer: Value = response.body_mut().with_config().limit(8 * 1024 * 1024).read_json().context("AniList sent something unexpected")?;
     if let Some(error) = answer.pointer("/errors/0/message").and_then(Value::as_str) {
@@ -173,7 +173,7 @@ pub fn query_patiently(q: &str, variables: Value) -> Result<Value> {
         }
         return Ok(answer);
     }
-    Err(anyhow!("AniList kept asking Telly to slow down. It will try again later."))
+    Err(anyhow!("AniList kept asking Terebi to slow down. It will try again later."))
 }
 
 /// Anime matching `text`, AniList's best match first. A season in it

@@ -53,7 +53,7 @@
     // Asked again once the library is in, on a first visit with nothing kept (and not as it changes after,
     // which would close the scene playing).
     void haveLib;
-    setWindowTitle(text ? `${text} — Telly` : "Search — Telly");
+    setWindowTitle(text ? `${text} — Terebi` : "Search — Terebi");
     if (!text) return;
     const timer = setTimeout(async () => {
       if (page.url.searchParams.get("q") !== text) replaceState(`/search?q=${encodeURIComponent(text)}`, {});

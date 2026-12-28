@@ -190,7 +190,7 @@ async fn hachidori_start(app: AppHandle, backend: State<'_, Arc<Backend>>, state
                 &handle,
                 HostStatus {
                     state: "error".into(),
-                    detail: "Hachidori didn’t start. Try Restart Hachidori, or restart Telly.".into(),
+                    detail: "Hachidori didn’t start. Try Restart Hachidori, or restart Terebi.".into(),
                     host: String::new(),
                 },
             );
@@ -225,7 +225,7 @@ async fn hachidori_start(app: AppHandle, backend: State<'_, Arc<Backend>>, state
 async fn open_hachidori_settings(app: AppHandle, state: State<'_, HachidoriState>) -> Result<(), String> {
     let Some(prepared) = &state.hachidori.prepared else {
         return Err(if cfg!(windows) {
-            "Hachidori is not set up yet. Run `npm run prepare:hachidori`, then restart Telly.".into()
+            "Hachidori is not set up yet. Run `npm run prepare:hachidori`, then restart Terebi.".into()
         } else {
             "Hachidori needs WebView2, so it only runs on Windows.".into()
         });
@@ -236,7 +236,7 @@ async fn open_hachidori_settings(app: AppHandle, state: State<'_, HachidoriState
     }
     let url = hachidori::page_url(prepared, "settings.html").parse::<Url>().map_err(|e| e.to_string())?;
     WebviewWindowBuilder::new(&app, SETTINGS_WINDOW, WebviewUrl::External(url))
-        .title("Hachidori settings — Telly")
+        .title("Hachidori settings — Terebi")
         .inner_size(1100.0, 820.0)
         .browser_extensions_enabled(true)
         .additional_browser_args(&browser_args())
@@ -297,7 +297,7 @@ fn data_dirs(app: &tauri::App) -> Result<Dirs, Box<dyn std::error::Error>> {
 fn say_why_not(why: &str) {
     use windows_sys::Win32::UI::WindowsAndMessaging::{MessageBoxW, MB_ICONERROR, MB_OK};
     let wide = |text: &str| text.encode_utf16().chain([0]).collect::<Vec<u16>>();
-    let (text, title) = (wide(why), wide("Telly can’t open your library"));
+    let (text, title) = (wide(why), wide("Terebi can’t open your library"));
     // SAFETY: both are NUL-terminated UTF-16 strings that outlive the call, and the box has no owner window.
     unsafe {
         MessageBoxW(std::ptr::null_mut(), text.as_ptr(), title.as_ptr(), MB_OK | MB_ICONERROR);
@@ -307,7 +307,7 @@ fn say_why_not(why: &str) {
 /// Elsewhere than Windows (where Telly is only developed), it's said where Telly was started from.
 #[cfg(not(windows))]
 fn say_why_not(why: &str) {
-    eprintln!("Telly can’t open your library: {why}");
+    eprintln!("Terebi can’t open your library: {why}");
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -370,7 +370,7 @@ pub fn run() {
             // On a phone the window is the whole screen, with no title bar and no extensions.
             #[cfg(desktop)]
             let mut main = main
-                .title("Telly")
+                .title("Terebi")
                 .inner_size(1280.0, 820.0)
                 // The small player (src/lib/compact.ts) lifts this, and puts it back.
                 .min_inner_size(960.0, 600.0)
@@ -393,5 +393,5 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![call, hachidori_info, hachidori_start, open_hachidori_settings, relay_status, restart])
         .run(tauri::generate_context!())
-        .expect("error while running Telly");
+        .expect("error while running Terebi");
 }

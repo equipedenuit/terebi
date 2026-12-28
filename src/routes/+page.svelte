@@ -47,7 +47,7 @@
 
   onMount(() => {
     app.dark = false;
-    setWindowTitle("Telly");
+    setWindowTitle("Terebi");
     tick().then(() => box && (box.scrollTop = lastTop));
     // /?add=<folder> opens Add Folder on that folder (handy for testing in a browser).
     const folder = page.url.searchParams.get("add");
@@ -154,7 +154,7 @@
 </script>
 
 <div class="page scroll" bind:this={box} onscroll={() => (lastTop = box?.scrollTop ?? 0)}>
-  <PageTop title="Telly">
+  <PageTop title="Terebi" logo>
     {#if shows.length}<LibraryFilter {listing} libraries={choices} shown={filtered.length} total={shows.length} onchoose={choose} onclear={clear} />{/if}
     {#if !onPhone}<button type="button" class="round" aria-label="Add Folder…" title="Add Folder…" onclick={add}><Icon name="plus" /></button>{/if}
     <a class="round" href="/settings" aria-label="Settings" title="Settings"><Icon name="gear" /></a>

@@ -33,10 +33,10 @@ const MIGRATIONS: &[&str] = &["
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 INSERT INTO meta (key, value) VALUES
   ('writer', 'Telly'),
-  ('about', 'What was watched in Telly, for Tidepool. Times are unix milliseconds. chars counts subtitle text without punctuation, symbols or spaces, as GameSentenceMiner and Tidepool count. A line counts once playback passes its middle at 0.5x to 2x without a seek over it.');
+  ('about', 'What was watched in Terebi, for Tidepool. Times are unix milliseconds. chars counts subtitle text without punctuation, symbols or spaces, as GameSentenceMiner and Tidepool count. A line counts once playback passes its middle at 0.5x to 2x without a seek over it.');
 CREATE TABLE episodes_played (
   id                INTEGER PRIMARY KEY,
-  show_id           INTEGER NOT NULL,        -- Telly's own show ID
+  show_id           INTEGER NOT NULL,        -- Terebi's own show ID
   show_title        TEXT NOT NULL,           -- romaji or English
   show_title_native TEXT NOT NULL,
   anilist_id        INTEGER,
@@ -77,7 +77,7 @@ CREATE TABLE lines_seen (
   line_played  INTEGER NOT NULL REFERENCES lines_played (id),
   session_id   INTEGER NOT NULL REFERENCES episodes_played (id), -- its show, AniList ID and episode number
   seen_at      INTEGER NOT NULL,   -- when playback passed its middle
-  episode_id   INTEGER NOT NULL,   -- Telly's own episode ID
+  episode_id   INTEGER NOT NULL,   -- Terebi's own episode ID
   line         INTEGER,            -- its place among the episode's subtitle lines
   start        REAL NOT NULL,      -- seconds, as its subtitle file has it
   end          REAL NOT NULL,

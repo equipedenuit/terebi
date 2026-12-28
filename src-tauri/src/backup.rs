@@ -89,7 +89,7 @@ pub fn back_up(backend: &Backend, path: &str) -> Result<Value> {
     let written = write(backend, &part, &manifest).and_then(|()| Ok(std::fs::rename(&part, &path)?));
     if let Err(e) = written {
         let _ = std::fs::remove_file(&part);
-        return Err(e.context(format!("Telly couldn’t save a backup to {}", path.display())));
+        return Err(e.context(format!("Terebi couldn’t save a backup to {}", path.display())));
     }
     let bytes = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
     let mut answer = json!(manifest);
@@ -184,8 +184,8 @@ fn newer(a: &str, b: &str) -> bool {
 /// nothing in it but what Telly puts in a backup.
 fn open(path: &str) -> Result<(ZipArchive<File>, Manifest)> {
     let path = path.trim();
-    let file = File::open(path).with_context(|| format!("Telly can’t open {path}"))?;
-    let not_one = || anyhow!("{path} isn’t a backup of Telly.");
+    let file = File::open(path).with_context(|| format!("Terebi can’t open {path}"))?;
+    let not_one = || anyhow!("{path} isn’t a backup of Terebi.");
     let mut zip = ZipArchive::new(file).map_err(|_| not_one())?;
     let mut manifest = None;
     let (mut library, mut log) = (false, false);
@@ -193,7 +193,7 @@ fn open(path: &str) -> Result<(ZipArchive<File>, Manifest)> {
         let mut entry = zip.by_index(i)?;
         let name = entry.name()?.to_string();
         if !expected(&name) {
-            bail!("{path} isn’t a backup Telly made: it has {name} in it.");
+            bail!("{path} isn’t a backup Terebi made: it has {name} in it.");
         }
         match name.as_str() {
             MANIFEST => {
@@ -212,7 +212,7 @@ fn open(path: &str) -> Result<(ZipArchive<File>, Manifest)> {
     }
     let this = env!("CARGO_PKG_VERSION");
     if newer(&manifest.telly, this) {
-        bail!("This backup was made by Telly {}, which is newer than this one ({this}). Update Telly, then restore it.", manifest.telly);
+        bail!("This backup was made by Terebi {}, which is newer than this one ({this}). Update Terebi, then restore it.", manifest.telly);
     }
     Ok((zip, manifest))
 }
@@ -260,7 +260,7 @@ pub fn stage(backend: &Backend, path: &str) -> Result<Value> {
             bail!("The library in this backup is empty.");
         }
         if version > crate::db::VERSION {
-            bail!("This backup’s library is from a newer Telly than this one. Update Telly, then restore it.");
+            bail!("This backup’s library is from a newer Terebi than this one. Update Terebi, then restore it.");
         }
         drop(Db::open(&library).context("The library in this backup can’t be read")?);
         drop(Log::open(&part.join(LOG)).context("Tidepool’s log in this backup can’t be read")?);
@@ -373,7 +373,7 @@ impl Moves {
                 Err(e) if e.kind() != std::io::ErrorKind::NotFound && patience.is_some_and(|until| Instant::now() < until) => {
                     std::thread::sleep(Duration::from_millis(200));
                 }
-                Err(e) => return Err(anyhow!("Telly couldn’t move {} to {}: {e}", from.display(), to.display())),
+                Err(e) => return Err(anyhow!("Terebi couldn’t move {} to {}: {e}", from.display(), to.display())),
             }
         }
     }
@@ -415,8 +415,8 @@ fn move_path(from: &Path, to: &Path) -> std::io::Result<()> {
 /// show's, and the character dictionary, made again for the restored shows.
 /// An error here means the restored library can't be opened, and the restore is undone.
 fn fit(dirs: &Dirs) -> Result<Vec<PathBuf>> {
-    let new = Db::open(&dirs.local.join(LIBRARY)).context("Telly can’t open the restored library")?;
-    drop(Log::open(&dirs.roaming.join(LOG)).context("Telly can’t open the restored log")?);
+    let new = Db::open(&dirs.local.join(LIBRARY)).context("Terebi can’t open the restored library")?;
+    drop(Log::open(&dirs.roaming.join(LOG)).context("Terebi can’t open the restored log")?);
     let aside = dirs.local.join(ASIDE).join(LIBRARY);
     let old = if aside.is_file() { Db::open(&aside).ok() } else { None };
     let mine = |key: &str| old.as_ref().and_then(|o| o.setting(key).ok().flatten());
@@ -548,11 +548,11 @@ mod tests {
         }
 
         // Saved as a .zip, whatever name it was given.
-        let zip = dir.join("Telly backup.zip");
-        let made = back_up(&backend, &dir.join("Telly backup").to_string_lossy()).unwrap();
+        let zip = dir.join("Terebi backup.zip");
+        let made = back_up(&backend, &dir.join("Terebi backup").to_string_lossy()).unwrap();
         assert_eq!((made["shows"].clone(), made["path"].clone()), (json!(1), json!(zip)));
         assert!(made["bytes"].as_u64().unwrap() > 0);
-        assert!(!dir.join("Telly backup.zip.part").exists());
+        assert!(!dir.join("Terebi backup.zip.part").exists());
         let mut expected: Vec<String> = vec!["anilist-list.json".into(), "known-words.json".into(), "telly-backup.json".into(), "telly-log.sqlite".into(), "telly.sqlite".into()];
         for name in [format!("{episode}.json"), format!("{episode}.timing.json"), format!("{episode}.tried.json")] {
             expected.push(format!("subtitles/{name}"));
@@ -605,7 +605,7 @@ mod tests {
             ("climbs.zip", vec![(MANIFEST, &this), (LIBRARY, b""), (LOG, b""), ("subtitles/../../evil.json", b"[]")], "evil.json"),
             ("absolute.zip", vec![(MANIFEST, &this), (LIBRARY, b""), (LOG, b""), ("/etc/evil", b"x")], "/etc/evil"),
             ("deeper.zip", vec![(MANIFEST, &this), (LIBRARY, b""), (LOG, b""), ("subtitles/a/b.json", b"x")], "subtitles/a/b.json"),
-            ("unsaid.zip", vec![(LIBRARY, b""), (LOG, b"")], "isn’t a backup of Telly"),
+            ("unsaid.zip", vec![(LIBRARY, b""), (LOG, b"")], "isn’t a backup of Terebi"),
             ("empty.zip", vec![(MANIFEST, &this), (LOG, b"")], "missing your library"),
             ("newer.zip", vec![(MANIFEST, &later), (LIBRARY, b""), (LOG, b"")], "newer than this one"),
         ];
@@ -619,7 +619,7 @@ mod tests {
         // Not a zip at all.
         let text = dir.join("notes.zip");
         std::fs::write(&text, b"not a zip").unwrap();
-        assert!(read(&backend, &text.to_string_lossy()).unwrap_err().to_string().contains("isn’t a backup of Telly"));
+        assert!(read(&backend, &text.to_string_lossy()).unwrap_err().to_string().contains("isn’t a backup of Terebi"));
         // A library that isn't one, with a manifest: refused as it's unpacked.
         let fake = dir.join("fake.zip");
         write_zip(&fake, &[(MANIFEST, &this), (LIBRARY, b"not a database"), (LOG, b"")]);

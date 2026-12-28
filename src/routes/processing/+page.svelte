@@ -25,7 +25,7 @@
   onMount(() => {
     callKept<Settings>("settings").then((s) => (settings = s)).catch(() => {});
     app.dark = false;
-    setWindowTitle("Downloads — Telly");
+    setWindowTitle("Downloads — Terebi");
     let stopped = false;
     let downloadsTimer: ReturnType<typeof setTimeout>;
     // What Telly is doing changes by the second; downloads are asked for less often once they're done.

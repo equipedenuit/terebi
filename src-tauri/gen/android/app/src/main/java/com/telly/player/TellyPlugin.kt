@@ -58,18 +58,15 @@ class TellyPlugin(private val activity: Activity) : Plugin(activity) {
     page = webView
   }
 
-  /** The player takes the whole screen, sideways, with the screen kept on; or gives it back. */
+  /** The player takes the whole screen, whichever way the phone is held, with the screen kept on; or gives it back. */
   @Command
   fun immersive(invoke: Invoke) {
     val on = invoke.parseArgs(ImmersiveArgs::class.java).on
     activity.runOnUiThread {
-      (activity as? MainActivity)?.let {
-        it.wholeScreen = on
-        it.setBars()
-      }
+      (activity as? MainActivity)?.setWhole(on)
       val window = activity.window
       if (on) {
-        activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
       } else {
         activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
@@ -77,6 +74,16 @@ class TellyPlugin(private val activity: Activity) : Plugin(activity) {
       }
       val content = activity.findViewById<View>(android.R.id.content)
       ViewCompat.requestApplyInsets(content)
+      invoke.resolve(JSObject())
+    }
+  }
+
+  /** The player's button turns it sideways (or upright), and it follows the phone again once that's held the same way. */
+  @Command
+  fun turn(invoke: Invoke) {
+    val sideways = invoke.parseArgs(ImmersiveArgs::class.java).on
+    activity.runOnUiThread {
+      (activity as? MainActivity)?.turn(sideways)
       invoke.resolve(JSObject())
     }
   }

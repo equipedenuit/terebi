@@ -353,11 +353,11 @@ impl Jobs {
         if self.held.load(Ordering::SeqCst) > 0 {
             if let Some(game) = self.game.lock().unwrap_or_else(|e| e.into_inner()).clone() {
                 let label = format!("Waiting for {game} to close");
-                tasks.push(Task { show_id: 0, episode_id: 0, number: 0, title: "Telly".into(), label, progress: 0.0 });
+                tasks.push(Task { show_id: 0, episode_id: 0, number: 0, title: "Terebi".into(), label, progress: 0.0 });
             }
         }
         if let Some(label) = self.copies_wait.lock().unwrap_or_else(|e| e.into_inner()).clone() {
-            tasks.push(Task { show_id: 0, episode_id: 0, number: 0, title: "Telly".into(), label, progress: 0.0 });
+            tasks.push(Task { show_id: 0, episode_id: 0, number: 0, title: "Terebi".into(), label, progress: 0.0 });
         }
         tasks
     }
@@ -1027,7 +1027,7 @@ pub fn move_copies(backend: Arc<Backend>, before: PathBuf) {
         let copies: Vec<Episode> = backend.db.all_episodes().unwrap_or_default().into_iter().filter(plays_a_copy).collect();
         let task = |progress: f64| {
             let label = "Moving converted episodes".to_string();
-            set_task(&backend.jobs.download, Some(Task { show_id: 0, episode_id: 0, number: 0, title: "Telly".into(), label, progress }))
+            set_task(&backend.jobs.download, Some(Task { show_id: 0, episode_id: 0, number: 0, title: "Terebi".into(), label, progress }))
         };
         let mut failed: Vec<String> = Vec::new();
         for (i, e) in copies.iter().enumerate() {

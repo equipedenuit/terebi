@@ -27,7 +27,7 @@
 
   onMount(() => {
     app.dark = false;
-    setWindowTitle("Statistics — Telly");
+    setWindowTitle("Statistics — Terebi");
     callKept<Stats>("stats")
       .then((s) => {
         stats = s;

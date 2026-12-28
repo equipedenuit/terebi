@@ -55,7 +55,7 @@ export async function ankiReady(): Promise<AnkiState> {
   let state = await invoke<AnkiState>("plugin:telly|ankiState");
   if (!state.installed) throw new Error("AnkiDroid isn’t installed. Install it, and sync it with AnkiWeb so it has your note type.");
   if (!state.allowed) state = await invoke<AnkiState>("plugin:telly|ankiAllow");
-  if (!state.allowed) throw new Error(`Telly needs ${state.app}’s permission to add cards. Allow it, and add the card again.`);
+  if (!state.allowed) throw new Error(`Terebi needs ${state.app}’s permission to add cards. Allow it, and add the card again.`);
   return state;
 }
 

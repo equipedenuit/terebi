@@ -56,8 +56,8 @@ const OWN_LOOKUPS_PER_REQUEST: usize = 400;
 /// The subdeck of your card format's deck that premined cards go in.
 const SUBDECK: &str = "Premined";
 const NO_RELAY: &str = "Premining needs Anki open, with Hachidori Relay. Open Anki and try again.";
-const NO_OWN: &str = "Telly’s Hachidori isn’t running yet. Wait a moment, or use Restart Hachidori in Settings.";
-const INSTALLING: &str = "Telly’s Hachidori is still installing your dictionaries. Words are worked out once it has them all.";
+const NO_OWN: &str = "Terebi’s Hachidori isn’t running yet. Wait a moment, or use Restart Hachidori in Settings.";
+const INSTALLING: &str = "Terebi’s Hachidori is still installing your dictionaries. Words are worked out once it has them all.";
 const NO_SHARING: &str = "Premining needs the Hachidori in your browser. Turn on sharing in it (Settings → Sharing) and try again.";
 
 /// What Hachidori shows for a word: its headword, its reading, and its rank in
@@ -227,13 +227,13 @@ fn segmenter() -> Result<&'static Segmenter> {
     if let Some(s) = SEGMENTER.get() {
         return Ok(s);
     }
-    let dictionary = load_dictionary("embedded://ipadic").map_err(|e| anyhow!("Telly’s Japanese dictionary didn’t load: {e}"))?;
+    let dictionary = load_dictionary("embedded://ipadic").map_err(|e| anyhow!("Terebi’s Japanese dictionary didn’t load: {e}"))?;
     Ok(SEGMENTER.get_or_init(|| Segmenter::new(Mode::Normal, dictionary, None)))
 }
 
 fn tokens(text: &str) -> Result<Vec<Token>> {
     let mut out = Vec::new();
-    for mut t in segmenter()?.segment(Cow::Borrowed(text)).map_err(|e| anyhow!("Telly couldn’t read “{text}”: {e}"))? {
+    for mut t in segmenter()?.segment(Cow::Borrowed(text)).map_err(|e| anyhow!("Terebi couldn’t read “{text}”: {e}"))? {
         let details: Vec<String> = t.details().into_iter().map(str::to_string).collect();
         let surface = t.surface.to_string();
         let field = |i: usize| details.get(i).filter(|d| d.as_str() != "*").cloned();
@@ -438,7 +438,7 @@ fn own_api(backend: &Backend, path: &str, body: Value) -> Result<Value> {
             "maxEntries": body["maxEntries"],
             "includeMedia": body["includeMedia"],
         })),
-        _ => Err(anyhow!("Telly’s Hachidori doesn’t answer {path}")),
+        _ => Err(anyhow!("Terebi’s Hachidori doesn’t answer {path}")),
     }
 }
 

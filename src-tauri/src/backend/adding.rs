@@ -169,7 +169,7 @@ impl Backend {
     /// it is now, keeping everything (relink.rs).
     pub fn rescan(&self, id: i64) -> Result<usize> {
         let _one_look_at_a_time = self.rescanning.lock().unwrap_or_else(|e| e.into_inner());
-        let show = self.db.show(id)?.ok_or_else(|| anyhow!("That show isn’t in Telly any more"))?;
+        let show = self.db.show(id)?.ok_or_else(|| anyhow!("That show isn’t in Terebi any more"))?;
         let existing = self.db.episodes(id)?;
         // Its folder holds other shows' rips too (one of several movies, a loose OVA beside season folders, half a
         // season folder): nothing new there is its own, so the folder is read only to find a rip of its own that moved.
@@ -277,7 +277,7 @@ impl Backend {
                         continue;
                     }
                     if taken.contains(&n) || new.iter().any(|e| e.number == n) {
-                        continue; // another copy of an episode Telly has
+                        continue; // another copy of an episode Terebi has
                     }
                     new.push(crate::db::NewEpisode { number: n, path: f.path.clone(), size: f.size, duration: f.duration });
                 }
@@ -512,7 +512,7 @@ impl Backend {
     }
 
     pub(super) fn rematch(self: &Arc<Self>, id: i64, anilist_id: i64) -> Result<Value> {
-        let show = self.db.show(id)?.ok_or_else(|| anyhow!("That show isn’t in Telly any more"))?;
+        let show = self.db.show(id)?.ok_or_else(|| anyhow!("That show isn’t in Terebi any more"))?;
         let anime = anilist::by_id(anilist_id)?;
         let new = Self::new_show_from(Some(&anime), NewShow { folder: show.folder.clone(), ..Default::default() });
         self.db.set_show_anilist(id, &new)?;
@@ -531,7 +531,7 @@ impl Backend {
 
     /// Change match… to a series or film on TMDB, for a show AniList doesn't know.
     pub(super) fn rematch_tmdb(self: &Arc<Self>, id: i64, tmdb_id: &str) -> Result<Value> {
-        self.db.show(id)?.ok_or_else(|| anyhow!("That show isn’t in Telly any more"))?;
+        self.db.show(id)?.ok_or_else(|| anyhow!("That show isn’t in Terebi any more"))?;
         let title = tmdb::by_id(tmdb_id)?;
         self.db.set_show_tmdb(id, &title)?;
         // Chosen by hand: it isn't looked up again.

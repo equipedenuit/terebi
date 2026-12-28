@@ -784,7 +784,7 @@ impl DictBuilder {
         for source in &self.honorific_sources {
             for (base_name, base_reading) in &source.base_names_with_readings {
                 if !super::plausible_name(base_name) {
-                    continue; // Telly: as above
+                    continue; // Terebi: as above
                 }
                 for (suffix, suffix_reading, description) in &source.suffixes {
                     let term_with_suffix = format!("{}{}", base_name, suffix);
@@ -996,7 +996,7 @@ impl DictBuilder {
         for source in &self.honorific_sources {
             for (base_name, base_reading) in &source.base_names_with_readings {
                 if !super::plausible_name(base_name) {
-                    continue; // Telly: as above
+                    continue; // Terebi: as above
                 }
                 for (suffix, suffix_reading, description) in &source.suffixes {
                     let term_with_suffix = format!("{}{}", base_name, suffix);

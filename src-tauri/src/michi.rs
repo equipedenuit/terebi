@@ -214,8 +214,8 @@ pub fn test(backend: &Backend) -> Result<Value> {
         backend.michi.look_again(false);
     }
     Ok(json!({ "text": match has {
-        Some(has) => format!("Connected. Data from Telly: {}", short(has)),
-        None => "Connected. No data from Telly yet.".into(),
+        Some(has) => format!("Connected. Data from Terebi: {}", short(has)),
+        None => "Connected. No data from Terebi yet.".into(),
     } }))
 }
 
@@ -287,7 +287,7 @@ fn ask(address: &str, path: &str, body: Option<String>, has: &str) -> Result<Val
         200..=299 => Err(Trouble::refused(format!("{host} answered, but it isn’t Michi. Check the address."))),
         300..=399 => {
             let elsewhere = leads_to.map_or(String::new(), |l| format!(" ({l})"));
-            Err(Trouble::refused(format!("{host} leads to another address{elsewhere}. Telly sends nothing on to it. If that is Michi, enter its address here.")))
+            Err(Trouble::refused(format!("{host} leads to another address{elsewhere}. Terebi sends nothing on to it. If that is Michi, enter its address here.")))
         }
         401 => Err(Trouble::refused(format!("The Michi at {host} is an older version. Update Michi."))),
         404 | 405 => Err(Trouble::refused(format!("There’s no Michi at this address on {host}. Check the address, or update Michi."))),
@@ -319,8 +319,8 @@ fn no_answer(host: &str, e: &ureq::Error) -> Trouble {
         _ => false,
     };
     Trouble::later(match e {
-        _ if certificate => format!("Telly can’t be sure that {host} is Michi, so it sent nothing: its certificate isn’t valid. Check the address and Michi’s certificate."),
-        _ if unknown => format!("Telly can’t find {host}. Check the address, and that this device is online and connected to Tailscale if Michi is on it."),
+        _ if certificate => format!("Terebi can’t be sure that {host} is Michi, so it sent nothing: its certificate isn’t valid. Check the address and Michi’s certificate."),
+        _ if unknown => format!("Terebi can’t find {host}. Check the address, and that this device is online and connected to Tailscale if Michi is on it."),
         _ => format!("Michi didn’t answer at {host}. Check that it’s running, and that this device is connected to Tailscale if Michi is on it."),
     })
 }
@@ -412,7 +412,7 @@ fn its_time(backend: &Backend, sent_at: Option<i64>, now: i64) -> bool {
 /// Sends what Michi hasn't got, or everything when `asked`. Gives true once
 /// all of it went, false when it stopped on the way (a card is being made, or the settings changed).
 fn send(backend: &Backend, to: &str, asked: bool, clock: &dyn Fn() -> i64) -> Result<bool, Trouble> {
-    let mut rows = rows(&backend.log.path).map_err(|e| Trouble::later(format!("Telly couldn’t read what you watched: {e:#}.")))?;
+    let mut rows = rows(&backend.log.path).map_err(|e| Trouble::later(format!("Terebi couldn’t read what you watched: {e:#}.")))?;
     if !asked {
         let kept = lock(&backend.michi.kept);
         rows.retain(|row| kept.sent.get(&row.id) != Some(&row.stamp()));
@@ -567,7 +567,7 @@ mod tests {
         }
 
         fn answer(&self, request: &mut tiny_http::Request) -> (u16, String, Option<String>) {
-            assert!(!request.headers().iter().any(|h| h.field.equiv("Authorization")), "Telly has no key to send");
+            assert!(!request.headers().iter().any(|h| h.field.equiv("Authorization")), "Terebi has no key to send");
             let mut body = String::new();
             request.as_reader().read_to_string(&mut body).unwrap();
             assert!(body.len() < 1 << 20);
@@ -919,10 +919,10 @@ mod tests {
         // Testing asks whether it's Michi, then what it has.
         *lock(&michi.instead) = None;
         lock(&michi.asked).clear();
-        assert_eq!(test(&backend).unwrap()["text"], "Connected. No data from Telly yet.");
+        assert_eq!(test(&backend).unwrap()["text"], "Connected. No data from Terebi yet.");
         assert_eq!(*lock(&michi.asked), [("/api/v1/health".to_string(), 0), ("/api/v1/ingest/status".to_string(), 0)]);
         look(&backend);
-        assert_eq!(test(&backend).unwrap()["text"], "Connected. Data from Telly: 1 entry on 1 day.");
+        assert_eq!(test(&backend).unwrap()["text"], "Connected. Data from Terebi: 1 entry on 1 day.");
         drop(backend);
         let _ = std::fs::remove_dir_all(dir);
     }

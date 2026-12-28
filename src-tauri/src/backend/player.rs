@@ -23,8 +23,8 @@ impl Backend {
     }
 
     pub(super) fn episode_view(&self, id: i64) -> Result<Value> {
-        let episode = self.db.episode(id)?.ok_or_else(|| anyhow!("That episode isn’t in Telly any more"))?;
-        let show = self.db.show(episode.show_id)?.ok_or_else(|| anyhow!("That show isn’t in Telly any more"))?;
+        let episode = self.db.episode(id)?.ok_or_else(|| anyhow!("That episode isn’t in Terebi any more"))?;
+        let show = self.db.show(episode.show_id)?.ok_or_else(|| anyhow!("That show isn’t in Terebi any more"))?;
         let episodes = self.db.episodes(show.id)?;
         let i = episodes.iter().position(|e| e.id == id).unwrap_or(0);
         let lite = |e: &Episode| json!({ "id": e.id, "number": e.number, "ready": e.media_state == "ready", "mediaState": e.media_state, "mediaProgress": e.media_progress });
@@ -82,7 +82,7 @@ impl Backend {
         let episode = self.episode_or_err(id)?;
         let sheet = self.sheet_path(&episode);
         if !sheet.is_file() {
-            let ffmpeg = self.tools().ffmpeg.ok_or_else(|| anyhow!("Telly needs ffmpeg for this. Choose it in Settings."))?;
+            let ffmpeg = self.tools().ffmpeg.ok_or_else(|| anyhow!("Terebi needs ffmpeg for this. Choose it in Settings."))?;
             std::fs::create_dir_all(sheet.parent().expect("a folder"))?;
             media::make_sheet(&ffmpeg, Path::new(&episode.play_path), episode.duration, &sheet)?;
         }
@@ -95,7 +95,7 @@ impl Backend {
     }
 
     pub(super) fn open_player(&self, id: i64) -> Result<Value> {
-        let episode = self.db.episode(id)?.ok_or_else(|| anyhow!("That episode isn’t in Telly any more"))?;
+        let episode = self.db.episode(id)?.ok_or_else(|| anyhow!("That episode isn’t in Terebi any more"))?;
         // How long since the show was last open, for "Previously on".
         let away = self.db.show(episode.show_id)?.and_then(|s| ask::away_ms(s.last_watched_at));
         let first_time = self.db.show(episode.show_id)?.is_some_and(|s| s.last_watched_at.is_none());
@@ -135,11 +135,11 @@ impl Backend {
     /// track stays the default: picking it forgets the choice.
     pub(super) fn set_audio(&self, id: i64, track: usize) -> Result<Value> {
         let episode = self.episode_or_err(id)?;
-        let probe = jobs::stored_probe(self, id).ok_or_else(|| anyhow!("Telly hasn’t read this episode’s audio tracks yet"))?;
+        let probe = jobs::stored_probe(self, id).ok_or_else(|| anyhow!("Terebi hasn’t read this episode’s audio tracks yet"))?;
         if track >= probe.audio.len() {
             return Err(anyhow!("This episode has no audio track {}", track + 1));
         }
-        let ffmpeg = self.tools().ffmpeg.ok_or_else(|| anyhow!("Telly needs ffmpeg for this. Choose it in Settings."))?;
+        let ffmpeg = self.tools().ffmpeg.ok_or_else(|| anyhow!("Terebi needs ffmpeg for this. Choose it in Settings."))?;
         let chosen = if track == media::japanese_audio(&probe) { Value::Null } else { json!(track) };
         self.db.set_setting(&jobs::audio_setting(episode.show_id), &chosen)?;
         if jobs::playing_track(&episode, &probe) != track {
@@ -244,8 +244,8 @@ impl Backend {
     }
 
     pub(super) fn tick(&self, a: TickArgs) -> Result<Value> {
-        let episode = self.db.episode(a.id)?.ok_or_else(|| anyhow!("That episode isn’t in Telly any more"))?;
-        let show = self.db.show(episode.show_id)?.ok_or_else(|| anyhow!("That show isn’t in Telly any more"))?;
+        let episode = self.db.episode(a.id)?.ok_or_else(|| anyhow!("That episode isn’t in Terebi any more"))?;
+        let show = self.db.show(episode.show_id)?.ok_or_else(|| anyhow!("That show isn’t in Terebi any more"))?;
         let now = Instant::now();
         let mut finished = false;
         let duration = if episode.duration > 0.0 { episode.duration } else { 0.0 };

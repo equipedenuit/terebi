@@ -34,7 +34,7 @@
       .then((d) => {
         if (show !== id) return;
         data = d;
-        setWindowTitle(`${d.card.title} — Telly`);
+        setWindowTitle(`${d.card.title} — Terebi`);
       })
       .catch((e) => {
         if (show === id) error = errorText(e);

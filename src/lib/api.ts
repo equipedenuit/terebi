@@ -1010,6 +1010,11 @@ export async function setFullscreen(on: boolean): Promise<void> {
   await getCurrentWindow().setFullscreen(on);
 }
 
+/** On the phone: the player sideways, or upright, until the phone is held that way itself. */
+export async function turnScreen(sideways: boolean): Promise<void> {
+  if (inTauri) await invoke("plugin:telly|turn", { on: sideways });
+}
+
 /** A word to premine, with the first line it comes up in. */
 export interface PremineWord {
   headword: string;

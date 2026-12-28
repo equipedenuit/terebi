@@ -30,7 +30,7 @@
   $effect(() => {
     if (!p) return;
     opened = p;
-    setWindowTitle(`${p.title} — Telly`);
+    setWindowTitle(`${p.title} — Terebi`);
   });
 
   const back = () => (history.length > 1 ? history.back() : goto("/"));

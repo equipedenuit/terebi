@@ -12,7 +12,7 @@
 
 <!-- The window's own bar: it moves the window and has its buttons. -->
 <header class="wt" class:dark={app.dark} data-tauri-drag-region>
-  <span class="wt-name" data-tauri-drag-region>Telly</span>
+  <span class="wt-name" data-tauri-drag-region>Terebi</span>
   {#if inTauri}
     <span class="wt-caps">
       <button type="button" aria-label="Minimize" title="Minimize" onclick={() => win("minimize")}><Icon name="min" /></button>

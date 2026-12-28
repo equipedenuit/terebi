@@ -17,7 +17,7 @@
   import EndCard from "$lib/player/EndCard.svelte";
   import Shortcuts from "$lib/player/Shortcuts.svelte";
   import { lineHtml as subtitleHtml, namesIndex } from "$lib/subtitle-html";
-  import { call, callKept, errorText, kept, mediaUrl, setFullscreen, setWindowTitle, type AskProgress, type CardEvent, type CastName, type ClaudeStatus, type Line, type Moment, type PlayerView, type Recap, type SeekSheet } from "$lib/api";
+  import { call, callKept, errorText, kept, mediaUrl, setFullscreen, turnScreen, setWindowTitle, type AskProgress, type CardEvent, type CastName, type ClaudeStatus, type Line, type Moment, type PlayerView, type Recap, type SeekSheet } from "$lib/api";
   import { arrange, createRenderer, drawTiles, filters, toggle } from "$lib/filters";
   import { dragWindow, enterCompact, leaveCompact, setCompactShape } from "$lib/compact";
   import { clock, ownFile } from "$lib/format";
@@ -56,8 +56,13 @@
   /** Stop was pressed on this episode's countdown: the video's own end doesn't start it again. */
   let countdownStopped = false;
   let note = $state("");
-  let subMenu = $state(false);
-  let audioMenu = $state(false);
+  /** The settings panel: which of its pages is open ("" when it's closed). Filters have a panel of their own. */
+  let menu = $state<"" | "main" | "file" | "audio">("");
+  /** The phone is held upright: the picture is at the top, and the lines are under it. */
+  let portrait = $state(false);
+  const upright = $derived(onPhone && portrait);
+  /** When the list of lines was last scrolled by hand: it isn't moved for a moment after. */
+  let scrolledAt = 0;
   let help = $state(false);
   let volume = $state(1);
   let muted = $state(false);
@@ -283,7 +288,7 @@
     if (controls) {
       wake();
       if (button === "b" || (button === "start" && !held)) {
-        if (subMenu || audioMenu) subMenu = audioMenu = false;
+        if (menu) menu = "";
         else controls = false;
       }
       return ring;
@@ -359,7 +364,7 @@
 
   // What's up changed: a controller's ring starts on it, or goes with it.
   $effect(() => {
-    void [!!recap, ended, !!error, !!videoError, !!explaining, transcript, filterPanel, controls, subMenu, audioMenu];
+    void [!!recap, ended, !!error, !!videoError, !!explaining, transcript, filterPanel, controls, menu];
     if (onPhone) nextTick().then(padStart);
   });
 
@@ -589,7 +594,7 @@
       // A show kept with one filter, from before they could be chained, starts with that one.
       const kept = settings[`player.filters.${v.show.id}`];
       chain = arrange(Array.isArray(kept) ? kept : [settings[`player.filter.${v.show.id}`]]);
-      await setWindowTitle(v.movie ? `${v.show.title} — Telly` : `${v.show.title}, Episode ${v.episode.number} — Telly`);
+      await setWindowTitle(v.movie ? `${v.show.title} — Terebi` : `${v.show.title}, Episode ${v.episode.number} — Terebi`);
       if (v.episode.mediaState !== "ready") {
         error = v.episode.mediaState === "failed" ? `The episode could not be converted: ${v.episode.mediaError}` : "The episode is not ready.";
       } else if (holdPlay) {
@@ -842,6 +847,11 @@
   function picClick(e: MouseEvent) {
     // On the phone a tap shows the controls, or hides them; two quick taps to a side go back or on 10 s.
     if (onPhone) {
+      if (menu || filterPanel) {
+        menu = "";
+        filterPanel = false;
+        return;
+      }
       const side = e.clientX < window.innerWidth / 3 ? -10 : e.clientX > (window.innerWidth * 2) / 3 ? 10 : 0;
       if (clickTimer && side) {
         clearTimeout(clickTimer);
@@ -852,7 +862,8 @@
       const wasIdle = idle;
       clickTimer = setTimeout(() => {
         clickTimer = null;
-        if (wasIdle) wake();
+        if (upright) togglePlay();
+        else if (wasIdle) wake();
         else idle = true;
       }, 230);
       return;
@@ -914,7 +925,7 @@
   });
 
   async function useAudio(track: number) {
-    audioMenu = false;
+    menu = "";
     if (!view || !video || track === view.audioTrack) return;
     const name = view.audio[track];
     toast({ key: "audio", state: "working", title: "Changing audio", text: name });
@@ -956,6 +967,18 @@
     settings["player.subtitleLift"] = lift;
     flash(lift ? `Subtitles ${lift}% higher` : "Subtitles where they usually are");
     call("setSetting", { key: "player.subtitleLift", value: lift }).catch(() => {});
+  }
+
+  /** Whether the video carries on when the dictionary is closed. */
+  function toggleResume() {
+    settings["player.resumeAfterLookup"] = !resumeAfterLookup;
+    call("setSetting", { key: "player.resumeAfterLookup", value: settings["player.resumeAfterLookup"] }).catch(() => {});
+  }
+
+  function toggleMenu() {
+    menu = menu || filterPanel ? "" : "main";
+    filterPanel = false;
+    if (menu && explaining) closeExplain(false);
   }
 
   function toggleBlur() {
@@ -1016,7 +1039,6 @@
 
   async function lateFromHere(ms: number) {
     if (!view) return;
-    subMenu = false;
     const id = view.episode.id;
     try {
       // The player's time: Telly takes the nudge off it for the file's.
@@ -1032,7 +1054,7 @@
 
   async function useFile(path: string, name: string) {
     if (!view) return;
-    subMenu = false;
+    menu = "";
     toast({ key: "resync", state: "working", title: "Syncing another file", text: name });
     const id = view.episode.id;
     try {
@@ -1834,7 +1856,7 @@
     const playing = !!video && !video.paused;
     idleTimer = setTimeout(() => {
       // The pointer resting on the controls keeps them up. A touch leaves what it last touched hovered, so on the phone it doesn't.
-      if (!video || subMenu || audioMenu || help || (!onPhone && document.querySelector(".ptop:hover, .pctl:hover"))) return;
+      if (!video || menu || help || upright || (!onPhone && document.querySelector(".ptop:hover, .pctl:hover"))) return;
       if (playing && !video.paused && !controls) idle = true;
       else if (onPhone) {
         idle = true;
@@ -1977,9 +1999,8 @@
       case "Escape":
         if (explaining) closeExplain();
         else if (countdown !== null) holdCountdown();
-        else if (subMenu) subMenu = false;
+        else if (menu) menu = menu === "main" ? "" : "main";
         else if (filterPanel) filterPanel = false;
-        else if (audioMenu) audioMenu = false;
         else if (transcript) transcript = false;
         else if (app.fullscreen) toggleFull();
         else if (app.compact) toggleCompact();
@@ -1994,9 +2015,11 @@
 
   // Keep the transcript on the line playing.
   $effect(() => {
-    if (!transcript || !txList || current < 0) return;
+    if (!(transcript || upright) || !txList || current < 0) return;
     const el = txList.querySelector<HTMLElement>(`[data-i="${current}"]`);
-    el?.scrollIntoView({ block: "nearest" });
+    if (!el || Date.now() - scrolledAt < 4000) return;
+    if (upright) txList.scrollTo({ top: el.offsetTop - (txList.clientHeight - el.offsetHeight) / 2, behavior: "smooth" });
+    else el.scrollIntoView({ block: "nearest" });
   });
 
   // A new episode (autoplay, or the episode buttons) reloads in place.
@@ -2041,10 +2064,18 @@
     leaveCompact(false).catch(() => {});
     // The phone plays on the whole screen, sideways.
     if (onPhone && !app.fullscreen) toggleFull();
+    const held = window.matchMedia("(orientation: portrait)");
+    const turned = () => {
+      portrait = held.matches;
+      wake();
+    };
+    turned();
+    held.addEventListener("change", turned);
     const stopPad = onPhone ? onPad({ press: padPress, scroll: (by) => !!look && (inPopup({ scroll: by }), true) }) : () => {};
     const stopSecond = onPhone ? onSecond(touched) : () => {};
     wake();
     return () => {
+      held.removeEventListener("change", turned);
       stopPad();
       stopSecond();
       window.removeEventListener("beforeunload", unload);
@@ -2096,7 +2127,7 @@
   }
 </script>
 
-<div class="player" class:on-pc={!onPhone} class:idle class:paused class:compact={app.compact} data-pad-scope={controls ? "" : undefined} onpointermove={wake} role="application" aria-label="Player">
+<div class="player" class:on-pc={!onPhone} class:idle class:paused class:compact={app.compact} class:upright data-pad-scope={controls ? "" : undefined} onpointermove={wake} role="application" aria-label="Player">
   <div class="pic" onpointerdown={picDown} onpointermove={picMove} onpointerleave={clearResume} onclick={picClick} ondblclick={picDoubleClick} role="presentation">
     {#if view && view.episode.mediaState === "ready"}
       {#each [0, 1] as k (k)}
@@ -2149,7 +2180,7 @@
       <HachidoriPopup found={look.found} source={look.source} sentence={lineText(look.source).text} offset={look.offset} adding="" onadd={addLookedUpCard} />
     {:else if !(second.on && look.there)}
       <!-- With a second screen, what the word means is there, off the picture. -->
-      <LookupPopup bind:this={popup} found={look.found} error={look.error} onadd={addLookedUpCard} under={onPhone ? subsBox : null} />
+      <LookupPopup bind:this={popup} found={look.found} error={look.error} onadd={addLookedUpCard} under={upright ? (look.source.closest("li") ?? null) : onPhone ? subsBox : null} />
     {/if}
   {/if}
   <div class="subs" class:off={!subsOn} class:looking={!!look} class:beside={!onPhone || (second.on && look?.there)} style:--sub-size={subFont} style:--sub-lift="{subLift}%" bind:this={subsBox}>
@@ -2168,9 +2199,9 @@
   {#if pausedByHover}<span class="paused-note">Paused</span>{/if}
   {#if note}<span class="flash">{note}</span>{/if}
   {#if inOpening && view?.opening && !recap && !ended}
-    <button type="button" class="skip" class:aside={transcript || filterPanel || !!explaining} onclick={() => view?.opening && seekTo(view.opening.end)}>Skip Opening</button>
+    <button type="button" class="skip" class:aside={!upright && (transcript || filterPanel || !!menu || !!explaining)} onclick={() => view?.opening && seekTo(view.opening.end)}>Skip Opening</button>
   {:else if inEnding && view?.ending && !recap && !ended}
-    <button type="button" class="skip" class:aside={transcript || filterPanel || !!explaining} onclick={skipOutro} title={after ? (after.preview ? "A preview follows the credits" : "A scene follows the credits") : undefined}>
+    <button type="button" class="skip" class:aside={!upright && (transcript || filterPanel || !!menu || !!explaining)} onclick={skipOutro} title={after ? (after.preview ? "A preview follows the credits" : "A scene follows the credits") : undefined}>
       {after ? (after.preview ? "Skip to the preview" : "Skip to the scene after the credits") : "Skip outro"}
     </button>
   {/if}
@@ -2180,10 +2211,8 @@
     {#if view}
       <span class="ptitle"><b title={view.show.title}>{view.show.title}</b>{#if !view.movie}<span>Episode {view.episode.number} of {view.count}</span>{/if}</span>
       <span class="grow"></span>
-      <span class="subnote wide" title={view.episode.subsFile}>
-        {#if view.episode.subsState === "synced"}<Icon name="check" />{/if}{syncNote}{#if nudge !== 0} · {nudge > 0 ? "+" : ""}{(nudge / 1000).toFixed(1)} s{/if}
-      </span>
-      <button type="button" class="pbtn txt wide" onclick={() => leave(`/show?id=${view?.show.id}`)}>Show Episodes</button>
+      {#if view.episode.subsState !== "synced"}<span class="subnote wide" title={view.episode.subsFile}>{syncNote}</span>{/if}
+      {#if upright}<button type="button" class="pbtn" aria-label="Settings" title="Settings" onclick={toggleMenu}><Icon name="gear" /></button>{/if}
     {/if}
   </div>
 
@@ -2200,100 +2229,48 @@
   {/if}
 
   <div class="pctl">
-    <div class="seek" role="slider" tabindex="-1" aria-label="Seek" aria-valuemin={0} aria-valuemax={Math.round(duration)} aria-valuenow={Math.floor(now)}
-      onpointerdown={(e) => { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); seekTo(pointerTime(e)); }}
-      onpointermove={(e) => { hoverAt = pointerTime(e); if (e.buttons === 1) seekTo(hoverAt); }}
-      onpointerleave={() => (hoverAt = null)}>
-      <span class="track"><i style:transform="scaleX({duration ? Math.min(1, now / duration) : 0})"></i></span>
-      {#each chapterMarks as c (c.start)}<span class="chapter" style:left="{(100 * c.start) / duration}%"></span>{/each}
-      <span class="knob" style:left="{duration ? (100 * now) / duration : 0}%"></span>
-      <!-- Always there, so the pictures stay decoded and the first one shows at once. -->
-      {#if duration > 0}
-        <span class="seek-time" class:pictured={!!sheet} class:away={hoverAt === null} style:--at="{(100 * (hoverAt ?? 0)) / duration}%">
-          {#if sheet}
-            <span class="seek-pic" style:aspect-ratio={sheet.ratio}>
-              <img src={sheet.src} alt="" style:width="{sheet.columns * 100}%"
-                style:transform="translate(-{(100 * (hoverPic % sheet.columns)) / sheet.columns}%, -{(100 * Math.floor(hoverPic / sheet.columns)) / sheet.rows}%)" />
-            </span>
-          {/if}
-          {clock(hoverAt ?? 0)}
-        </span>
-      {/if}
+    <div class="seekrow">
+      <span class="ptime">{clock(now)}</span>
+      <div class="seek" role="slider" tabindex="-1" aria-label="Seek" aria-valuemin={0} aria-valuemax={Math.round(duration)} aria-valuenow={Math.floor(now)}
+        onpointerdown={(e) => { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); seekTo(pointerTime(e)); }}
+        onpointermove={(e) => { hoverAt = pointerTime(e); if (e.buttons === 1) seekTo(hoverAt); }}
+        onpointerleave={() => (hoverAt = null)}>
+        <span class="track"><i style:transform="scaleX({duration ? Math.min(1, now / duration) : 0})"></i></span>
+        {#each chapterMarks as c (c.start)}<span class="chapter" style:left="{(100 * c.start) / duration}%"></span>{/each}
+        <span class="knob" style:left="{duration ? (100 * now) / duration : 0}%"></span>
+        <!-- Always there, so the pictures stay decoded and the first one shows at once. -->
+        {#if duration > 0}
+          <span class="seek-time" class:pictured={!!sheet} class:away={hoverAt === null} style:--at="{(100 * (hoverAt ?? 0)) / duration}%">
+            {#if sheet}
+              <span class="seek-pic" style:aspect-ratio={sheet.ratio}>
+                <img src={sheet.src} alt="" style:width="{sheet.columns * 100}%"
+                  style:transform="translate(-{(100 * (hoverPic % sheet.columns)) / sheet.columns}%, -{(100 * Math.floor(hoverPic / sheet.columns)) / sheet.rows}%)" />
+              </span>
+            {/if}
+            {clock(hoverAt ?? 0)}
+          </span>
+        {/if}
+      </div>
+      <span class="ptime">{clock(duration)}</span>
     </div>
     <div class="prow">
-      <button type="button" class="pbtn big" data-pad-first aria-label={paused ? "Play" : "Pause"} onclick={togglePlay}><Icon name={paused ? "play" : "pause"} /></button>
+      <button type="button" class="pbtn play" data-pad-first aria-label={paused ? "Play" : "Pause"} onclick={togglePlay}><Icon name={paused ? "play" : "pause"} /></button>
       <button type="button" class="pbtn" aria-label="Previous line" title="Previous line (←)" onclick={prevLine}><Icon name="prevLine" /></button>
-      <button type="button" class="pbtn" aria-label="Replay the line" title="Replay the line (↓)" onclick={replayLine}><Icon name="replay" /></button>
       <button type="button" class="pbtn" aria-label="Next line" title="Next line (→)" onclick={nextLine}><Icon name="nextLine" /></button>
-      <span class="ptime">{clock(now)} / {clock(duration)}</span>
-      <button type="button" class="pbtn" aria-label={muted ? "Unmute" : "Mute"} title="{muted ? "Unmute" : "Mute"} (0)" onclick={toggleMute}><Icon name={muted || volume === 0 ? "muted" : "volume"} /></button>
+      <button type="button" class="pill wide" title="Replay Line (↓)" onclick={replayLine}><Icon name="replay" /><span>Replay Line</span></button>
       <!-- The phone's own volume buttons do what this does. -->
-      {#if !onPhone}<input class="vol wide" type="range" min="0" max="1" step="0.05" value={muted ? 0 : volume} aria-label="Volume" title="Volume (- and =)"
-        oninput={(e) => setVolume(Number(e.currentTarget.value))} onchange={(e) => { saveSound(); e.currentTarget.blur(); }}
-        onpointerup={(e) => { const slider = e.currentTarget; setTimeout(() => slider.blur()); }} />{/if}
-      <button type="button" class="pbtn wide" class:on={boost} aria-label="Boost dialogue" title="Boost dialogue (D)" onclick={toggleBoost}><Icon name="speech" /></button>
-      <span class="grow"></span>
-      {#if rate !== 1}<button type="button" class="pbtn txt" title="Speed ([ and ])" onclick={() => setRate(1)}>{rate.toFixed(1)}×</button>{/if}
-      <button type="button" class="pbtn" class:on={subsOn} aria-label="Subtitles" title="Subtitles (S)" onclick={toggleSubs}><Icon name="subs" /></button>
-      <button type="button" class="pbtn wide" class:on={blur} aria-label="Blur until hovered" title="Blur until hovered (B)" onclick={toggleBlur}><Icon name="blur" /></button>
-      <button type="button" class="pbtn wide" class:on={transcript} aria-label="Transcript" title="Transcript (T)" onclick={() => (transcript = !transcript)}><Icon name="transcript" /></button>
-      <button type="button" class="pbtn txt wide" class:on={!!explaining} title="Explain the line with {asked} (E)" onclick={() => explainLine()}>Explain</button>
-      {#if canRecap}
-        <button type="button" class="pbtn txt wide" title="Recap (P)" onclick={() => openRecap()}>Recap</button>
-      {/if}
-      <button type="button" class="pbtn txt wide" class:on={filterPanel} aria-expanded={filterPanel} title="Filters (V)" onclick={() => (filterPanel = !filterPanel)}>Filters</button>
-      {#if view && view.audio.length > 1}
-        <span class="menuwrap wide">
-          <button type="button" class="pbtn txt" class:on={audioMenu} aria-haspopup="menu" aria-expanded={audioMenu} title="Choose the audio track" onclick={() => { audioMenu = !audioMenu; subMenu = false; }}>Audio ▾</button>
-          {#if audioMenu}
-            <div class="submenu" role="menu">
-              <span class="sm-h">Audio track</span>
-              {#each view.audio as name, i (i)}
-                <button type="button" class="sm-file" class:on={i === view.audioTrack} role="menuitemradio" aria-checked={i === view.audioTrack} onclick={() => useAudio(i)}><span>{name}</span></button>
-              {/each}
-            </div>
-          {/if}
-        </span>
-      {/if}
-      <span class="menuwrap wide">
-        <button type="button" class="pbtn txt" class:on={subMenu} aria-haspopup="menu" aria-expanded={subMenu} title="Subtitles' size, place and timing" onclick={() => { subMenu = !subMenu; audioMenu = false; }}>Subtitles ▾</button>
-        {#if subMenu && view}
-          <div class="submenu" role="menu">
-            <span class="sm-h">Size: {subSize} pixels</span>
-            <div class="sm-row">
-              <button type="button" disabled={subSize <= SUB_SIZES[0]} onclick={() => resizeSubs(-1)}>Smaller</button>
-              <button type="button" disabled={subSize >= SUB_SIZES[SUB_SIZES.length - 1]} onclick={() => resizeSubs(1)}>Bigger</button>
-            </div>
-            <span class="sm-h">Place: {subLift ? `${subLift}% higher than usual` : "where they usually are"}</span>
-            <div class="sm-row">
-              <button type="button" disabled={subLift <= 0} onclick={() => liftSubs(-1)}>Lower</button>
-              <button type="button" disabled={subLift >= SUB_LIFTS[SUB_LIFTS.length - 1]} onclick={() => liftSubs(1)}>Higher</button>
-            </div>
-            <span class="sm-h">Shift all lines by 0.1 s (Z and X)</span>
-            <div class="sm-row">
-              <button type="button" onclick={() => setNudge(nudge - 100)}>Earlier</button>
-              <button type="button" onclick={() => setNudge(0)}>Reset</button>
-              <button type="button" onclick={() => setNudge(nudge + 100)}>Later</button>
-            </div>
-            <span class="sm-h">Shift following lines by 0.5 s</span>
-            <div class="sm-row">
-              <button type="button" onclick={() => lateFromHere(-500)}>Earlier</button>
-              <button type="button" onclick={() => lateFromHere(500)}>Later</button>
-            </div>
-            {#if view.tried.length}
-              <span class="sm-h">Try Another File</span>
-              {#each view.tried as f (f.path)}
-                <button type="button" class="sm-file" class:on={f.name === view.episode.subsFile} title={f.name} onclick={() => useFile(f.path, f.name)} disabled={!!f.error}>
-                  <span>{f.name}</span><small>{f.error ? "unreadable" : f.beside ? "as it is" : `${Math.round(f.score * 100)}%`}</small>
-                </button>
-              {/each}
-            {/if}
-          </div>
-        {/if}
-      </span>
-      <button type="button" class="pbtn txt wide" class:on={help} aria-label="Show shortcuts" title="Show shortcuts (?)" onclick={() => (help = !help)}>?</button>
-      <!-- A phone's player has the whole screen already, and no windows to be on top of. -->
       {#if !onPhone}
+        <button type="button" class="pbtn" aria-label={muted ? "Unmute" : "Mute"} title="{muted ? "Unmute" : "Mute"} (0)" onclick={toggleMute}><Icon name={muted || volume === 0 ? "muted" : "volume"} /></button>
+        <input class="vol wide" type="range" min="0" max="1" step="0.05" value={muted ? 0 : volume} aria-label="Volume" title="Volume (- and =)"
+          oninput={(e) => setVolume(Number(e.currentTarget.value))} onchange={(e) => { saveSound(); e.currentTarget.blur(); }}
+          onpointerup={(e) => { const slider = e.currentTarget; setTimeout(() => slider.blur()); }} />
+      {/if}
+      <span class="grow"></span>
+      <button type="button" class="pill wide" class:on={!!explaining} title="Explain the line with {asked} (E)" onclick={() => explainLine()}>Explain</button>
+      {#if !upright}{@render tools()}{/if}
+      {#if onPhone}
+        <button type="button" class="pbtn turn" aria-label={upright ? "Full Screen" : "Vertical View"} title={upright ? "Full Screen" : "Vertical View"} onclick={() => turnScreen(upright)}><Icon name={upright ? "full" : "exitFull"} /></button>
+      {:else}
         <button type="button" class="pbtn" class:on={app.compact} aria-label={app.compact ? "Back to the full window" : "Small player on top of other windows"}
           title="{app.compact ? "Back to the full window" : "Small player on top of other windows"} (I)" onclick={toggleCompact}><Icon name="mini" /></button>
         <button type="button" class="pbtn wide" aria-label="Fullscreen" title="Fullscreen (F)" onclick={toggleFull}><Icon name={app.fullscreen ? "exitFull" : "full"} /></button>
@@ -2301,9 +2278,74 @@
     </div>
   </div>
 
-  {#if filterPanel && !explaining}
-    <aside class="tx" aria-label="Filters" data-pad-scope>
-      <div class="tx-head"><b>Filters</b><button type="button" class="ex-close" title="Close (V)" onclick={() => (filterPanel = false)}>Close</button></div>
+  {#snippet tools()}
+    <button type="button" class="pbtn wide" class:on={transcript} aria-label="Transcript" title="Transcript (T)" onclick={() => { transcript = !transcript; menu = ""; filterPanel = false; }}><Icon name="transcript" /></button>
+    <button type="button" class="pbtn wide" class:on={!!menu || filterPanel} aria-expanded={!!menu} aria-label="Settings" title="Settings" onclick={toggleMenu}><Icon name="gear" /></button>
+  {/snippet}
+
+  {#snippet stepper(label: string, value: string, less: () => void, more: () => void, atLeast = false, atMost = false)}
+    <div class="set-row">
+      <span>{label}</span>
+      <span class="steps">
+        <button type="button" aria-label="{label}: less" disabled={atLeast} onclick={less}>−</button>
+        <b>{value}</b>
+        <button type="button" aria-label="{label}: more" disabled={atMost} onclick={more}>+</button>
+      </span>
+    </div>
+  {/snippet}
+
+  {#snippet onOff(label: string, on: boolean, change: () => void)}
+    <button type="button" class="set-row" role="switch" aria-checked={on} onclick={change}><span>{label}</span><i class="sw" class:on></i></button>
+  {/snippet}
+
+  {#if menu && view && !explaining}
+    <aside class="tx side" aria-label="Settings" data-pad-scope>
+      <div class="tx-head">
+        {#if menu !== "main"}<button type="button" class="pbtn" aria-label="Back" title="Back" onclick={() => (menu = "main")}><Icon name="back" /></button>{/if}
+        <b>{menu === "file" ? "Subtitle File" : menu === "audio" ? "Audio Track" : "Settings"}</b>
+        <button type="button" class="pbtn" aria-label="Close" title="Close" onclick={() => (menu = "")}><Icon name="x" /></button>
+      </div>
+      <div class="set scroll">
+        {#if menu === "file"}
+          {#each view.tried as f (f.path)}
+            <button type="button" class="set-row file" class:on={f.name === view.episode.subsFile} title={f.name} onclick={() => useFile(f.path, f.name)} disabled={!!f.error}>
+              <span>{f.name}</span><small>{f.error ? "Unreadable" : f.beside ? "Own file" : `${Math.round(f.score * 100)}%`}</small>
+            </button>
+          {/each}
+        {:else if menu === "audio"}
+          {#each view.audio as name, i (i)}
+            <button type="button" class="set-row file" class:on={i === view.audioTrack} role="menuitemradio" aria-checked={i === view.audioTrack} onclick={() => useAudio(i)}><span>{name}</span></button>
+          {/each}
+        {:else}
+          {#if !upright}
+            {@render onOff("Subtitles", subsOn, toggleSubs)}
+            {@render stepper("Size", String(subSize), () => resizeSubs(-1), () => resizeSubs(1), subSize <= SUB_SIZES[0], subSize >= SUB_SIZES[SUB_SIZES.length - 1])}
+            {@render stepper("Height", `${subLift}%`, () => liftSubs(-1), () => liftSubs(1), subLift <= 0, subLift >= SUB_LIFTS[SUB_LIFTS.length - 1])}
+            {@render onOff(onPhone ? "Blur until touched" : "Blur until hovered", blur, toggleBlur)}
+          {/if}
+          {@render stepper("Timing", `${nudge > 0 ? "+" : ""}${(nudge / 1000).toFixed(1)} s`, () => setNudge(nudge - 100), () => setNudge(nudge + 100))}
+          {@render stepper("Timing from here on", "0.5 s", () => lateFromHere(-500), () => lateFromHere(500))}
+          {#if view.tried.length}<button type="button" class="set-row" onclick={() => (menu = "file")}><span>Subtitle file</span><small>{view.episode.subsScore === null ? "" : `${Math.round(view.episode.subsScore * 100)}%`}</small><Icon name="chevron" /></button>{/if}
+          {@render onOff("Resume when the dictionary is closed", resumeAfterLookup, toggleResume)}
+          {@render stepper("Speed", `${rate.toFixed(1)}×`, () => setRate(rate - 0.1), () => setRate(rate + 0.1), rate <= 0.5, rate >= 2)}
+          {@render onOff("Boost dialogue", boost, toggleBoost)}
+          {#if view.audio.length > 1}<button type="button" class="set-row" onclick={() => (menu = "audio")}><span>Audio track</span><small>{view.audio[view.audioTrack] ?? ""}</small><Icon name="chevron" /></button>{/if}
+          <button type="button" class="set-row" onclick={() => { menu = ""; filterPanel = true; }}><span>Filters</span><small>{chain.length ? chain.length : "None"}</small><Icon name="chevron" /></button>
+          {#if canRecap}<button type="button" class="set-row" onclick={() => { menu = ""; openRecap(); }}><span>Recap</span><Icon name="chevron" /></button>{/if}
+          <button type="button" class="set-row" onclick={() => leave(`/show?id=${view?.show.id}`)}><span>Show episodes</span><Icon name="chevron" /></button>
+          {#if !onPhone}<button type="button" class="set-row" onclick={() => { menu = ""; help = true; }}><span>Keyboard shortcuts</span><small>?</small></button>{/if}
+        {/if}
+      </div>
+    </aside>
+  {/if}
+
+  {#if filterPanel && !explaining && !menu}
+    <aside class="tx side" aria-label="Filters" data-pad-scope>
+      <div class="tx-head">
+        <button type="button" class="pbtn" aria-label="Back" title="Back" onclick={() => { filterPanel = false; menu = "main"; }}><Icon name="back" /></button>
+        <b>Filters</b>
+        <button type="button" class="pbtn" aria-label="Close" title="Close (V)" onclick={() => (filterPanel = false)}><Icon name="x" /></button>
+      </div>
       <div class="fx-grid scroll">
         {#each filters as f (f.id)}
           {@const place = chain.indexOf(f.id) + 1}
@@ -2319,14 +2361,18 @@
     </aside>
   {/if}
 
-  {#if transcript && !explaining && !filterPanel}
-    <aside class="tx" data-pad-scope>
-      <div class="tx-head"><b>Transcript</b><span>{dialogue.length} lines</span></div>
-      <ol class="tx-list scroll" bind:this={txList}>
+  {#if upright || (transcript && !explaining && !filterPanel && !menu)}
+    <aside class="tx side lines" aria-label="Transcript" data-pad-scope>
+      {#if !upright}
+        <div class="tx-head"><b>Transcript</b><button type="button" class="pbtn" aria-label="Close" title="Close (T)" onclick={() => (transcript = false)}><Icon name="x" /></button></div>
+      {/if}
+      <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+      <ol class="tx-list scroll" bind:this={txList} ontouchmove={() => (scrolledAt = Date.now())} onclick={() => look && closeLook()}>
         {#each dialogue as l, i (i)}
           <li data-i={i} class:cur={i === current}>
             <button type="button" class="tt" onclick={() => seekTo(lineStart(l))}>{clock(l.start)}</button>
-            <p class="ln" lang="ja" onpointerenter={hoverText}>{@html lineHtml(l)}</p>
+            <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+            <p class="ln" lang="ja" onpointerenter={hoverText} onclick={(e) => tapWord(e, l)}>{@html lineHtml(l)}</p>
             <button type="button" class="tx-ex" title="Explain this line" onclick={() => explainLine(lines.indexOf(l))}>Explain</button>
           </li>
         {:else}
@@ -2337,8 +2383,8 @@
   {/if}
 
   {#if explaining && view}
-    <aside class="tx ex" aria-label="Explain this line" data-pad-scope>
-      <div class="tx-head"><b>Explain Line</b><button type="button" class="ex-close" title="Close (E)" onclick={() => closeExplain()}>Close</button></div>
+    <aside class="tx side ex" aria-label="Explain this line" data-pad-scope>
+      <div class="tx-head"><b>Explain Line</b><button type="button" class="pbtn" aria-label="Close" title="Close (E)" onclick={() => closeExplain()}><Icon name="x" /></button></div>
       <div class="ex-body scroll" bind:this={exBody}>
         {#if lines[explaining.index]}<p class="ex-line" lang="ja" onpointerenter={hoverText}>{@html lineHtml(lines[explaining.index])}</p>{/if}
         {#if explaining.error}
@@ -2520,19 +2566,19 @@
   .ptitle span { font-size: 13px; color: var(--vid-ink-2); white-space: nowrap; }
   .subnote { display: inline-flex; align-items: center; gap: 6px; font: 500 12.5px/1 var(--font-ui); color: var(--vid-ink-2); margin-right: 4px; white-space: nowrap; }
   .subnote :global(svg) { width: 13px; height: 13px; color: var(--vid-ok); }
-  .pctl { position: absolute; left: 0; right: 0; bottom: 0; z-index: 6; padding: 46px 16px 8px; background: linear-gradient(180deg, transparent, rgba(0, 0, 0, .75)); transition: opacity .25s; }
+  .pctl { position: absolute; left: 0; right: 0; bottom: 0; z-index: 6; padding: 46px 20px 10px; background: linear-gradient(180deg, transparent, rgba(0, 0, 0, .82)); transition: opacity .25s; }
   /* Its shade above the controls lets a touch through to the subtitles under it. */
   .pctl { pointer-events: none; }
   .pctl > :global(*) { pointer-events: auto; }
-  .player.idle .ptop, .player.idle .pctl, .player.idle .pctl > :global(*) { opacity: 0; pointer-events: none; }
-  .seek { position: relative; height: 22px; cursor: pointer; margin: 0 6px; touch-action: none; }
-  .seek .track { position: absolute; left: 0; right: 0; top: 10px; height: 3px; border-radius: 2px; background: rgba(255, 255, 255, .22); overflow: hidden; }
-  .seek:hover .track { height: 5px; top: 9px; }
+  .player.idle:not(.upright) .ptop, .player.idle:not(.upright) .pctl, .player.idle:not(.upright) .pctl > :global(*) { opacity: 0; pointer-events: none; }
+  .seekrow { display: flex; align-items: center; gap: 12px; }
+  .seek { flex: 1; position: relative; height: 28px; cursor: pointer; touch-action: none; }
+  .seek .track { position: absolute; left: 0; right: 0; top: 12px; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, .28); overflow: hidden; }
   /* Scaled, not sized: it changes every frame, and a transform needs no layout. */
-  .seek .track i { display: block; width: 100%; height: 100%; background: var(--vid-ink); transform-origin: 0 0; }
-  .seek .knob { position: absolute; top: 6px; width: 11px; height: 11px; margin-left: -5.5px; border-radius: 50%; background: var(--vid-ink); }
-  .seek .chapter { position: absolute; top: 8px; width: 2px; height: 7px; margin-left: -1px; background: var(--vid); pointer-events: none; }
-  .seek-time { position: absolute; left: var(--at); bottom: 24px; transform: translateX(-50%); padding: 5px 8px; border-radius: 6px; font: 500 12.5px/1 var(--font-mono); font-variant-numeric: tabular-nums; background: var(--vid-panel); border: 1px solid var(--vid-edge); pointer-events: none; white-space: nowrap; text-align: center; }
+  .seek .track i { display: block; width: 100%; height: 100%; background: var(--vid-accent); transform-origin: 0 0; }
+  .seek .knob { position: absolute; top: 7px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: var(--vid-accent); }
+  .seek .chapter { position: absolute; top: 12px; width: 2px; height: 4px; margin-left: -1px; background: var(--vid); pointer-events: none; }
+  .seek-time { position: absolute; left: var(--at); bottom: 30px; transform: translateX(-50%); padding: 5px 8px; border-radius: 6px; font: 500 13px/1 var(--font-ui); font-variant-numeric: tabular-nums; background: var(--vid-panel); border: 1px solid var(--vid-edge); pointer-events: none; white-space: nowrap; text-align: center; }
   .seek-time.away { visibility: hidden; }
   /* With a picture the label is 178px wide; it stops at the bar's ends. */
   .seek-time.pictured { left: clamp(89px, var(--at), calc(100% - 89px)); }
@@ -2555,41 +2601,50 @@
   .ex-more button { height: 30px; padding: 0 12px; font: 600 12.5px/1 var(--font-ui); color: var(--vid-ink); background: rgba(255, 255, 255, .07); border: 1px solid var(--vid-edge); border-radius: 6px; cursor: pointer; }
   .ex-more button:hover:not(:disabled) { background: var(--vid-hover); }
   .ex-more button:disabled { opacity: .42; cursor: default; }
-  .prow { display: flex; align-items: center; gap: 2px; margin-top: 4px; }
-  .pbtn { display: grid; place-items: center; width: 38px; height: 38px; border: 0; border-radius: 6px; background: transparent; color: var(--vid-ink); cursor: pointer; flex: none; }
-  .pbtn:hover { background: var(--vid-hover); }
-  .pbtn :global(svg) { width: 20px; height: 20px; }
-  .pbtn.big :global(svg) { width: 24px; height: 24px; }
-  .pbtn.txt { width: auto; padding: 0 10px; font: 600 13px/1 var(--font-ui); white-space: nowrap; }
-  /* A small phone's screen: the controls closer together, so all of them fit across it. */
-  @media (max-width: 700px) {
-    .pctl { padding-left: 8px; padding-right: 8px; }
-    .pbtn:not(.txt) { width: 32px; }
-    .pbtn.txt { padding: 0 7px; }
-    .ptime { margin-left: 4px; }
-  }
+  .prow { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+  .pbtn { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; color: var(--vid-ink); cursor: pointer; flex: none; -webkit-tap-highlight-color: transparent; }
+  .pbtn :global(svg) { width: 22px; height: 22px; }
+  .pbtn.txt { width: auto; padding: 0 14px; border-radius: 22px; font: 600 14px/1 var(--font-ui); white-space: nowrap; }
+  .pbtn.play { width: 52px; height: 52px; margin-right: 4px; background: var(--vid-accent); color: #1a1a1a; }
+  .pbtn.play :global(svg) { width: 24px; height: 24px; }
+  .pill { display: inline-flex; align-items: center; gap: 8px; flex: none; height: 40px; margin: 0 6px; padding: 0 16px; border: 0; border-radius: 20px; background: rgba(255, 255, 255, .14); color: var(--vid-ink); font: 600 14px/1 var(--font-ui); white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .pill :global(svg) { width: 17px; height: 17px; }
   .pbtn.on { background: var(--vid-hover); }
-  .ptime { font: 500 12.5px/1 var(--font-mono); color: var(--vid-ink-2); margin-left: 10px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .menuwrap { position: relative; }
-  .submenu { position: absolute; right: 0; bottom: 46px; width: 300px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 12px; background: var(--vid-panel); border: 1px solid var(--vid-edge); border-radius: 10px; z-index: 9; max-height: calc(100vh - 70px); overflow-y: auto; }
-  .sm-h { font-size: 12px; color: var(--vid-ink-2); margin-top: 4px; }
-  .sm-row { display: flex; gap: 6px; }
-  .sm-row button, .sm-file { flex: 1; font: 600 12.5px/1 var(--font-ui); color: var(--vid-ink); background: var(--vid-hover); border: 0; border-radius: 6px; padding: 9px 8px; cursor: pointer; }
-  .sm-row button:hover:not(:disabled), .sm-file:hover { background: rgba(255, 255, 255, .18); }
-  .sm-row button:disabled { opacity: .5; cursor: default; }
-  .sm-file { display: flex; justify-content: space-between; gap: 10px; text-align: left; }
-  .sm-file span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
-  .sm-file small { color: var(--vid-ink-2); flex: none; }
-  .sm-file.on { outline: 1px solid var(--vid-ok); }
-  .sm-file:disabled { opacity: .5; cursor: default; }
-  .tx { position: absolute; top: 58px; right: 14px; bottom: 112px; width: 360px; z-index: 6; display: flex; flex-direction: column; background: var(--vid-panel); border: 1px solid var(--vid-edge); border-radius: 10px; overflow: hidden; }
-  .tx-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--vid-edge); }
-  .tx-head span { font-size: 12px; color: var(--vid-ink-2); }
+  .pill.on { background: rgba(255, 255, 255, .26); }
+  @media (hover: hover) {
+    .pbtn:not(.play):hover { background: var(--vid-hover); }
+    .pbtn.play:hover { background: color-mix(in srgb, var(--vid-accent) 88%, white); }
+    .pill:hover { background: rgba(255, 255, 255, .22); }
+  }
+  .ptime { min-width: 34px; font: 500 13px/1 var(--font-ui); color: var(--vid-ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .ptime:last-child { text-align: right; }
+  .set { flex: 1; min-height: 0; overflow: auto; padding: 0 18px 14px; }
+  .set-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 50px; padding: 4px 0; border: 0; border-bottom: 1px solid var(--vid-edge); background: none; color: var(--vid-ink); font: 600 14.5px/1.3 var(--font-ui); text-align: left; }
+  .set-row:last-child { border-bottom: 0; }
+  button.set-row { cursor: pointer; }
+  .set-row > span:first-child { flex: 1; min-width: 0; }
+  .set-row small { flex: none; max-width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 13.5px/1.3 var(--font-ui); color: var(--vid-ink-2); }
+  .set-row > :global(svg) { flex: none; width: 16px; height: 16px; color: var(--vid-ink-2); }
+  .set-row.file > span:first-child { overflow-wrap: anywhere; font-weight: 500; font-size: 13.5px; }
+  .set-row.file.on { color: var(--vid-accent); }
+  .set-row:disabled { opacity: .5; cursor: default; }
+  .steps { flex: none; display: flex; align-items: center; }
+  .steps b { min-width: 58px; text-align: center; font: 500 14px/1 var(--font-ui); font-variant-numeric: tabular-nums; }
+  .steps button { width: 40px; height: 36px; border: 0; border-radius: 10px; background: var(--vid-hover); color: var(--vid-ink); font: 500 20px/1 var(--font-ui); cursor: pointer; }
+  .steps button:disabled { opacity: .35; cursor: default; }
+  .sw { flex: none; position: relative; width: 44px; height: 26px; border-radius: 13px; background: rgba(255, 255, 255, .2); transition: background .15s; }
+  .sw::after { content: ""; position: absolute; left: 3px; top: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--vid-ink); transition: transform .15s; }
+  .sw.on { background: var(--vid-accent); }
+  .sw.on::after { transform: translateX(18px); background: #1a1a1a; }
+  .tx { position: absolute; top: 58px; right: 14px; bottom: 124px; width: 360px; z-index: 6; display: flex; flex-direction: column; background: var(--vid-panel); border: 1px solid var(--vid-edge); border-radius: 10px; overflow: hidden; }
+  .tx-head { flex: none; display: flex; align-items: center; gap: 4px; min-height: 54px; padding: 4px 8px 4px 18px; border-bottom: 1px solid var(--vid-edge); }
+  .tx-head b { flex: 1; font: 700 17px/1.2 var(--font-ui); }
+  .tx-head .pbtn:first-child { margin-left: -12px; }
   .tx-list { list-style: none; margin: 0; padding: 6px; overflow: auto; flex: 1; }
   .tx-list li { display: grid; grid-template-columns: 46px 1fr; gap: 8px; padding: 6px 8px; border-radius: 6px; }
   .tx-list li:hover { background: var(--vid-hover); }
   .tx-list li.cur { background: rgba(255, 255, 255, .08); }
-  .tt { all: unset; cursor: pointer; font: 500 11.5px/2.1 var(--font-mono); color: var(--vid-ink-2); }
+  .tt { all: unset; cursor: pointer; font: 500 12.5px/1.95 var(--font-ui); font-variant-numeric: tabular-nums; color: var(--vid-ink-2); }
   .tt:hover { color: var(--vid-ink); }
   .ln { margin: 0; font: 500 15px/1.6 var(--font-jp); user-select: text; -webkit-user-select: text; cursor: text; }
   .ln :global(rt) { font-size: .5em; }
@@ -2611,8 +2666,6 @@
   .tx-ex { all: unset; cursor: pointer; align-self: start; font: 600 11.5px/2.1 var(--font-ui); color: var(--vid-ink-2); visibility: hidden; padding: 0 4px; }
   .tx-list li:hover .tx-ex { visibility: visible; }
   .tx-ex:hover { color: var(--vid-ink); }
-  .ex-close { all: unset; cursor: pointer; font: 600 12px/1 var(--font-ui); color: var(--vid-ink-2); }
-  .ex-close:hover { color: var(--vid-ink); }
   .ex-body { flex: 1; overflow: auto; padding: 14px 16px; display: grid; align-content: start; gap: 12px; }
   .ex-line { margin: 0; font: 600 21px/1.55 var(--font-jp); user-select: text; -webkit-user-select: text; cursor: text; }
   .ex-line :global(rt) { font-size: .45em; }
@@ -2670,6 +2723,46 @@
   @keyframes veil-in { from { opacity: 0; } }
   @keyframes veil-out { to { opacity: 0; } }
   .montage-actions .pbtn { background: var(--vid-panel); border: 1px solid var(--vid-edge); }
+  /* On the phone, held sideways: the panels are the height of the screen, and the subtitles clear the controls. */
+  .player:not(.on-pc) .ptop { padding: 8px 14px 30px; }
+  .player:not(.on-pc, .upright) .side { top: 0; right: 0; bottom: 0; width: min(380px, 50%); border: 0; border-radius: 18px 0 0 18px; z-index: 28; }
+  .player:not(.on-pc, .upright) .skip { bottom: 200px; }
+  .player:not(.on-pc, .upright) .skip.aside { right: calc(min(380px, 50%) + 20px); }
+  .player:not(.on-pc) .tx-ex { display: none; }
+  .player:not(.on-pc) .tx-list li { grid-template-columns: 46px 1fr; }
+  /* Held upright: the title, the picture, its bar, the lines and the buttons, one under the other. */
+  .upright { display: flex; flex-direction: column; background: #121212; }
+  .upright .ptop, .upright .pic { position: relative; flex: none; opacity: 1; pointer-events: auto; }
+  .player.upright .ptop { order: 1; height: 56px; padding: 6px 8px; background: none; }
+  .upright .ptitle { flex: 1; }
+  .upright .ptop .grow { display: none; }
+  .upright .pic { order: 2; width: 100%; aspect-ratio: 16 / 9; }
+  .upright .pctl { display: contents; }
+  .upright .seekrow { order: 3; flex: none; padding: 6px 18px 2px; }
+  .upright .prow { order: 5; flex: none; justify-content: space-between; gap: 2px; margin: 0; padding: 8px 14px 18px; border-top: 1px solid var(--vid-edge); }
+  .upright .prow .grow { display: none; }
+  .upright .prow .play { order: 0; width: 56px; height: 56px; margin: 0; }
+  .upright .prow .pbtn:not(.play) { width: 40px; }
+  .upright .pill { margin: 0; padding: 0 12px; }
+  .upright .lines { order: 4; position: static; flex: 1; min-height: 0; width: auto; border: 0; border-radius: 0; background: none; z-index: 29; }
+  .upright .tx-list { position: relative; padding: 6px 10px; }
+  .upright .tx-list li { align-items: baseline; gap: 10px; padding: 11px 10px; border-radius: 14px; }
+  .upright .tx-list li:hover { background: none; }
+  .upright .tx-list li.cur { background: #4a2a17; }
+  .upright .ln { font-size: 19px; line-height: 1.5; }
+  .upright .cur .ln { font-weight: 700; }
+  /* The other panels come up over the lines, under the picture. */
+  .upright .side:not(.lines) { top: calc(56px + 56.25vw); left: 0; right: 0; bottom: 0; width: auto; border: 0; border-radius: 18px 18px 0 0; z-index: 30; }
+  .upright .subs { display: none; }
+  @media (max-width: 400px) {
+    .upright .prow { gap: 0; padding-left: 8px; padding-right: 8px; }
+    .upright .prow .pbtn:not(.play) { width: 36px; }
+    .upright .prow .play { width: 50px; height: 50px; }
+    .upright .pill { padding: 0 10px; gap: 6px; font-size: 13px; }
+  }
+  .upright .skip { top: calc(56.25vw + 4px); bottom: auto; right: 12px; }
+  .upright .paused-note { display: none; }
+  :global(.player.upright .end-actions) { flex-wrap: wrap; }
   /* The small player: the picture and its subtitles, sized to the window, with the controls only while
      the pointer is over it, and only those it has room for (the rest are on their keys). The bars let a
      press through to the picture, which drags the window. */
@@ -2686,8 +2779,7 @@
   .player.compact .pbtn { height: 32px; }
   .player.compact .pbtn:not(.txt) { width: 32px; }
   .player.compact .pbtn :global(svg) { width: 18px; height: 18px; }
-  .player.compact .pbtn.big :global(svg) { width: 21px; height: 21px; }
-  .player.compact .ptime { margin-left: 6px; font-size: 12px; }
+  .player.compact .ptime { display: none; }
   .player.compact .subs { bottom: calc(56px + var(--sub-lift, 0%)); }
   .player.compact .paused-note { display: none; }
   .player.compact .flash { top: 44px; padding: 7px 11px; font-size: 13px; }

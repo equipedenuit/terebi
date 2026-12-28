@@ -386,7 +386,7 @@ pub fn explain_more(backend: &Arc<Backend>, episode_id: i64, index: usize, expla
     }
     let near: String = lines[index.saturating_sub(12)..=index].iter().map(|l| l.text.as_str()).collect();
     let context = line_in_context(&show_title(&show), episode.number, &lines, index, &names_line(backend, &show, &near));
-    let prompt = explain_more_prompt(&context, explanation, kind, language).ok_or_else(|| anyhow!("Telly doesn’t know that question"))?;
+    let prompt = explain_more_prompt(&context, explanation, kind, language).ok_or_else(|| anyhow!("Terebi doesn’t know that question"))?;
     let keeper = backend.clone();
     let kept_as = format!("line.{kind}");
     let id = backend.asks.start(prompt, who(backend), EFFORT, true, move |answer| {

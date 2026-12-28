@@ -296,7 +296,7 @@ impl Own {
             let left = deadline.saturating_duration_since(Instant::now());
             if left.is_zero() {
                 state.requests.retain(|(r, _)| *r != id);
-                return Err(anyhow!("Telly’s Hachidori didn’t answer in time"));
+                return Err(anyhow!("Terebi’s Hachidori didn’t answer in time"));
             }
             state = self.signal.wait_timeout(state, left).map(|(s, _)| s).unwrap_or_else(|e| e.into_inner().0);
         }

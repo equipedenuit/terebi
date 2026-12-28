@@ -318,7 +318,7 @@ pub fn scan(folder: &Path, durations: impl Fn(&[PathBuf]) -> Vec<Option<f64>>) -
             } else if half_episode(&stem) {
                 "Its number is between two episodes (a recap or special)".to_string()
             } else if duration <= 0.0 {
-                "Telly couldn’t read it (still downloading?)".to_string()
+                "Terebi couldn’t read it (still downloading?)".to_string()
             } else if duration < MIN_SECONDS {
                 "Under 5 minutes".to_string()
             } else if duration > MAX_SECONDS {

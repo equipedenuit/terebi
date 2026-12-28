@@ -83,7 +83,7 @@
 
   onMount(() => {
     app.dark = false;
-    setWindowTitle("Setup — Telly");
+    setWindowTitle("Setup — Terebi");
     load();
     const stop: (() => void)[] = [];
     let left = false;
@@ -496,7 +496,7 @@
 
 <div class="setup scroll">
   <header class="top">
-    <span class="title">Telly Setup</span>
+    <span class="title">Terebi Setup</span>
     <ol class="steps" aria-label="Setup">
       {#each SCREENS as s, i (s.id)}
         <li>

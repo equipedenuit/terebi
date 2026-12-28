@@ -53,11 +53,11 @@
       try {
         if (anime === null) {
           view = await callKept<ShowView>("show", { id });
-          setWindowTitle(`Premine ${view.card.title} — Telly`);
+          setWindowTitle(`Premine ${view.card.title} — Terebi`);
         } else {
           const place = (await callKept<Library>("library")).shows.find((s) => s.series.id === anime)?.series;
           names = place ? { title: place.title, native: place.native } : null;
-          setWindowTitle(`Premine ${place?.title ?? ""} — Telly`);
+          setWindowTitle(`Premine ${place?.title ?? ""} — Terebi`);
         }
         if (!closed) await start();
       } catch (e) {

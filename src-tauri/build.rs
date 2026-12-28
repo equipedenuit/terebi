@@ -5,13 +5,13 @@ fn main() {
     hoshidicts();
     if std::env::var("CARGO_CFG_TARGET_OS").is_ok_and(|os| os == "linux") {
         // sherpa-onnx's libraries go in Telly's own folder (tauri.linux.conf.json), beside /usr/bin.
-        println!("cargo:rustc-link-arg-bins=-Wl,-rpath,$ORIGIN/../lib/Telly");
+        println!("cargo:rustc-link-arg-bins=-Wl,-rpath,$ORIGIN/../lib/Terebi");
         // FireRedVAD's ONNX Runtime stays inside Telly: exported, sherpa-onnx would use it instead of its own.
         println!("cargo:rustc-link-arg-bins=-Wl,--exclude-libs,ALL");
     }
     // The commands of Telly's own Android plugin (TellyPlugin.kt), which its pages may call.
     let telly = tauri_build::InlinedPlugin::new()
-        .commands(&["immersive", "getting", "ankiState", "ankiAllow", "addCard", "clip", "keyboard", "installApk", "second", "secondState"])
+        .commands(&["immersive", "getting", "turn", "ankiState", "ankiAllow", "addCard", "clip", "keyboard", "installApk", "second", "secondState"])
         .default_permission(tauri_build::DefaultPermissionRule::AllowAllCommands);
     tauri_build::try_build(tauri_build::Attributes::new().plugin("telly", telly)).expect("failed to run the build script");
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { bytes, clock, plural, subsHelp } from "./format";
 
-describe("how Telly writes times, sizes and counts", () => {
+describe("how Terebi writes times, sizes and counts", () => {
   it("writes a time as a clock", () => {
     expect(clock(0)).toBe("0:00");
     expect(clock(751)).toBe("12:31");

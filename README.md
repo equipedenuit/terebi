@@ -1,38 +1,21 @@
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.svg">
-    <img src="src-tauri/app-icon.svg" width="120" alt="Telly's logo: a television with a play button">
-  </picture>
-</p>
+<p align="center"><img src="src-tauri/icons/icon.png" width="110" alt=""></p>
 
-<h1 align="center">Telly</h1>
+<h1 align="center">Terebi</h1>
 
-<p align="center">
-  <b>Learn Japanese from the anime you already have.</b><br>
-  An anime player for Windows. Point it at your rips, and every word on screen is a hover away.
-</p>
+<p align="center"><b>Learn Japanese from anime, on the PC and on the phone.</b></p>
 
-<p align="center">
-  <a href="https://github.com/bee-san/telly/releases/latest"><img src="https://img.shields.io/badge/Download_for_Windows-ffd84a?style=for-the-badge" alt="Download for Windows"></a>
-</p>
-
-<p align="center">
-  <img src="https://img.shields.io/badge/platform-Windows-0078d4" alt="Platform: Windows">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-GPL--3.0--or--later-blue" alt="Licence: GPL-3.0-or-later"></a>
-  <img src="https://img.shields.io/badge/Tauri_2-24c8db?logo=tauri&logoColor=white" alt="Built with Tauri 2">
-  <img src="https://img.shields.io/badge/Rust-000000?logo=rust&logoColor=white" alt="Rust">
-  <img src="https://img.shields.io/badge/Svelte_5-ff3e00?logo=svelte&logoColor=white" alt="Svelte 5">
-</p>
+<p align="center">Terebi is a fork of <a href="https://github.com/bee-san/telly">Telly</a> by bee-san, under GPL-3.0-or-later.<br>
+The app icon is the <a href="https://www.irasutoya.com/2013/01/blog-post_9868.html">ブラウン管テレビ illustration</a> by いらすとや (Irasutoya), used under <a href="https://www.irasutoya.com/p/terms.html">its terms of use</a>.</p>
 
 <br>
 
 ![Looking up ゴチャゴチャ in a subtitle line with Hachidori](docs/lookup.webp)
 
-Telly finds Japanese subtitles for your rips and syncs them. Hover over a word to look it up, and mine it to Anki with the moving picture and the line's audio. Everything gets ready in the background, so you just press play.
+Terebi finds Japanese subtitles for your rips and syncs them. Hover over a word to look it up, and mine it to Anki with the moving picture and the line's audio. Everything gets ready in the background, so you just press play.
 
 ## 📺 Previously on, like on TV
 
-Come back to a show and Telly opens on a recap: the story so far, then the key moments from last time, cut together like a TV recap. Press **E** on any line and Claude explains it, grammar and all. The recap only uses what you've watched, so nothing ahead is spoiled.
+Come back to a show and Terebi opens on a recap: the story so far, then the key moments from last time, cut together like a TV recap. Press **E** on any line and Claude explains it, grammar and all. The recap only uses what you've watched, so nothing ahead is spoiled.
 
 ![Previously on: the moments from the episode you left, each with a caption, then the episode starts](docs/previously-on.gif)
 
@@ -56,13 +39,13 @@ Each anime is listed once, its seasons and movies inside, in the order they came
 
 ## 📛 Know who's who
 
-Telly builds a dictionary of the characters in what you're watching, with their portraits, and colours their names in the subtitles.
+Terebi builds a dictionary of the characters in what you're watching, with their portraits, and colours their names in the subtitles.
 
-![ハク looked up in a subtitle line: his name card from Telly characters, with his portrait](docs/names.webp)
+![ハク looked up in a subtitle line: his name card from Terebi characters, with his portrait](docs/names.webp)
 
 ## 📱 Take it with you
 
-Telly for Android has the same pages as the PC. Search for an anime and download it from the phone: the PC gets it ready, and the episodes come to the phone through Tailscale. Tap a word to look it up, add it to AnkiDroid, and your PC knows where you got to when you're home. A handheld's controller does all of it too. On one with two screens, the second lists the lines and shows what a word means. See [Telly on your phone](docs/manual.md#-telly-on-your-phone).
+Terebi for Android has the same pages as the PC. Search for an anime and download it from the phone: the PC gets it ready, and the episodes come to the phone through Tailscale. Tap a word to look it up, add it to AnkiDroid, and your PC knows where you got to when you're home. A handheld's controller does all of it too. On one with two screens, the second lists the lines and shows what a word means. See [Terebi on your phone](docs/manual.md#-telly-on-your-phone).
 
 ## 💡 Find what to watch next
 
@@ -87,13 +70,13 @@ Time watched, cards mined and words known, over a week, a month, a year or all t
 - 🗣️ **Every line a word is said in,** across your whole library, ready to play
 - 🪟 **A small player** that stays on top of a game, lookups and all
 - ⏭️ **Skip opening and outro,** from the rip's chapters or AniSkip
-- 🤖 **No subtitles anywhere?** Telly makes them with Kanaria, right on your PC
-- ⬇️ **Downloads built in:** off until you add a search site you have the right to download from; then find releases of a show and download them with Telly's own torrent client, which picks up where it was when the connection drops. Each episode joins your library as it finishes. Download only what you have the right to.
+- 🤖 **No subtitles anywhere?** Terebi makes them with Kanaria, right on your PC
+- ⬇️ **Downloads built in:** off until you add a search site you have the right to download from; then find releases of a show and download them with Terebi's own torrent client, which picks up where it was when the connection drops. Each episode joins your library as it finishes. Download only what you have the right to.
 - 📈 **AniList and Tidepool** log what you watch for you
 
-## 🆚 Why Telly?
+## 🆚 Why Terebi?
 
-| Without Telly | With Telly |
+| Without Terebi | With Terebi |
 |---|---|
 | Find subtitles, download them, line them up with your rip | Found and synced for every episode, in the background |
 | Set up a dictionary popup over your video player | Hover over a word, and the episode pauses while you read |
@@ -102,7 +85,7 @@ Time watched, cards mined and words known, over a week, a month, a year or all t
 
 ## 🚀 Get started
 
-1. **[Download Telly](https://github.com/bee-san/telly/releases/latest)** and run the installer.
+1. **[Download Terebi](https://github.com/bee-san/telly/releases/latest)** and run the installer.
 2. Tell it where your rips are. The setup finds ffmpeg, Anki, your dictionaries and Claude Code itself, and asks only for what it can't find.
 3. Press play.
 

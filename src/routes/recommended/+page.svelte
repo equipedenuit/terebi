@@ -57,7 +57,7 @@
 
   onMount(() => {
     app.dark = false;
-    setWindowTitle("Recommendations — Telly");
+    setWindowTitle("Recommendations — Terebi");
     callKept<Settings>("settings").then((s) => (settings = s)).catch(() => {});
     load();
     loadPlanned();

@@ -89,7 +89,7 @@
   <header>
     <span class="logo">T</span>
     <span class="what">
-      <b>{shows.playing?.title ?? "Telly"}</b>
+      <b>{shows.playing?.title ?? "Terebi"}</b>
       {#if shows.playing?.episode}<span>{shows.playing.episode}</span>{/if}
     </span>
     <button type="button" class="ibtn" aria-label="Close" title="Close" onclick={() => android()?.close()}><Icon name="x" /></button>

@@ -200,7 +200,7 @@ fn look(backend: &Backend, show: &Show, to: &str) -> Result<ShowMove> {
 fn a_folder(folder: &str) -> Result<String> {
     let folder = folder.trim();
     if folder.is_empty() || !Path::new(folder).is_dir() {
-        return Err(anyhow!("Telly can’t open the folder {folder}"));
+        return Err(anyhow!("Terebi can’t open the folder {folder}"));
     }
     Ok(folder.to_string())
 }
@@ -234,7 +234,7 @@ pub fn library(backend: &Backend, from: &str, to: &str, apply: bool) -> Result<V
         }
     }
     if moves.is_empty() {
-        return Err(anyhow!("No show in Telly is in {from}"));
+        return Err(anyhow!("No show in Terebi is in {from}"));
     }
     moves.sort_by(|a, b| a.from.cmp(&b.from));
     if apply {

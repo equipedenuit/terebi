@@ -96,7 +96,7 @@
     const loop = async () => {
       await load();
       if (stopped) return;
-      if (view) setWindowTitle(`${view.card.title} — Telly`);
+      if (view) setWindowTitle(`${view.card.title} — Terebi`);
       const busy = view?.episodes.some((e) => (e.phone ? ["waiting", "making", "copying"].includes(e.phone.state) : ["pending", "working"].includes(e.subsState) || e.mediaState === "working")) ?? false;
       timer = setTimeout(loop, busy ? 1500 : 6000);
     };

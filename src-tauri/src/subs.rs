@@ -382,7 +382,7 @@ pub fn parse(name: &str, bytes: &[u8]) -> Result<Vec<Line>> {
         parse_srt_like(&text)
     };
     if lines.is_empty() {
-        return Err(anyhow!("{name} has no lines Telly can read"));
+        return Err(anyhow!("{name} has no lines Terebi can read"));
     }
     lines.sort_by(|a, b| a.start.total_cmp(&b.start).then(a.end.total_cmp(&b.end)));
     // Lines shown twice (the same text, touching) become one.

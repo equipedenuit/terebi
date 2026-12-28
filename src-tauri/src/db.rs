@@ -43,7 +43,7 @@ CREATE TABLE episodes (
   media_plan       TEXT NOT NULL DEFAULT '',   -- direct, remux, audio or video (see media.rs)
   media_progress   REAL NOT NULL DEFAULT 0,
   media_error      TEXT NOT NULL DEFAULT '',
-  play_path        TEXT NOT NULL DEFAULT '',   -- what the player loads: the rip or Telly's copy
+  play_path        TEXT NOT NULL DEFAULT '',   -- what the player loads: the rip or Terebi's copy
   audio_index      INTEGER NOT NULL DEFAULT 0, -- the Japanese track among play_path's audio tracks
   probe            TEXT NOT NULL DEFAULT '',   -- JSON: what ffprobe found in the rip
   ending_at        REAL,                       -- where the ending starts, from the chapters
@@ -431,7 +431,7 @@ fn open_with(path: &Path, migrations: &[&str], keep: bool) -> Result<Connection>
     let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
     if version > migrations.len() as i64 {
         return Err(anyhow!(
-            "{} was last opened by a newer Telly than this one (it’s at version {version}, and this Telly reads up to {}). Install the latest Telly to open it. Nothing in it was changed.",
+            "{} was last opened by a newer Terebi than this one (it’s at version {version}, and this Terebi reads up to {}). Install the latest Terebi to open it. Nothing in it was changed.",
             path.display(),
             migrations.len()
         ));
@@ -1579,7 +1579,7 @@ mod tests {
         newer.execute_batch(&format!("PRAGMA user_version = {}; CREATE TABLE from_the_future (x);", VERSION + 1)).unwrap();
         drop(newer);
         let error = Db::open(&path).err().expect("not opened").to_string();
-        assert!(error.contains("newer Telly") && error.contains(&format!("version {}", VERSION + 1)), "{error}");
+        assert!(error.contains("newer Terebi") && error.contains(&format!("version {}", VERSION + 1)), "{error}");
         let version: i64 = Connection::open(&path).unwrap().query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap();
         assert_eq!(version, VERSION + 1);
         std::fs::remove_file(&path).unwrap();

@@ -72,7 +72,7 @@
   });
 
   $effect(() => {
-    if (anime) setWindowTitle(`${anime.title} — Telly`);
+    if (anime) setWindowTitle(`${anime.title} — Terebi`);
     // Its last show was removed, or moved to another anime.
     else if (lib) goto("/");
   });

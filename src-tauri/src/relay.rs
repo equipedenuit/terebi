@@ -88,7 +88,7 @@ impl Relay {
             "network" => {
                 let mut reply = json!({ "kind": "network", "enabled": false, "addresses": [] });
                 if frame.get("enabled") == Some(&Value::Bool(true)) {
-                    reply["error"] = json!("Telly's relay only listens on this computer. Open Anki with the Hachidori Relay add-on to share with your other computers.");
+                    reply["error"] = json!("Terebi's relay only listens on this computer. Open Anki with the Hachidori Relay add-on to share with your other computers.");
                 }
                 self.to_host(&state, reply)
             }

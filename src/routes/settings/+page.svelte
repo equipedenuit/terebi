@@ -111,7 +111,7 @@
 
   onMount(() => {
     app.dark = false;
-    setWindowTitle("Settings — Telly");
+    setWindowTitle("Settings — Terebi");
     // The phone has only the settings of watching: nothing else here is its to ask about.
     if (onPhone) {
       callKept<Settings>("settings").then((s) => (settings = s)).catch((e) => (error = errorText(e)));
@@ -398,7 +398,7 @@
   async function backUp() {
     const d = new Date();
     const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-    const path = await pickSaveFile("Save Backup", ["zip"], "Telly backup", `Telly backup ${day}.zip`);
+    const path = await pickSaveFile("Save Backup", ["zip"], "Terebi backup", `Terebi backup ${day}.zip`);
     if (!path) return;
     backingUp = true;
     try {
@@ -412,7 +412,7 @@
 
   /** Reads what's in a backup, for Restore and restart to confirm. */
   async function chooseBackup() {
-    const path = await pickFile("Select Backup", ["zip"], "Telly backup");
+    const path = await pickFile("Select Backup", ["zip"], "Terebi backup");
     if (!path) return;
     try {
       restoring = await call<BackupFile>("readBackup", { path });
@@ -995,7 +995,7 @@
           <h3>Phone</h3>
           <div class="card">
             <label class="row">
-              <span class="what"><b>Share with Telly on the phone</b><small>A phone signed in to the same Tailscale account connects automatically.</small></span>
+              <span class="what"><b>Share with Terebi on the phone</b><small>A phone signed in to the same Tailscale account connects automatically.</small></span>
               <input type="checkbox" checked={phone?.on ?? false} onchange={(e) => setPhone(e.currentTarget.checked)} />
             </label>
             {#if phone?.on}
@@ -1305,9 +1305,9 @@
                 <p><b>Backup of {madeOn.format(restoring.madeAt)}</b>, {plural(restoring.shows, "show")} and {plural(restoring.episodes, "episode")}</p>
                 <span class="muted mono path">{restoring.path}</span>
                 {#if restoreStep === "restart"}
-                  <p>{inTauri ? "Restart Telly to finish." : "Restart the dev server to finish."}</p>
+                  <p>{inTauri ? "Restart Terebi to finish." : "Restart the dev server to finish."}</p>
                 {:else}
-                  <p>The current library{restoring.showsHere ? ` (${plural(restoring.showsHere, "show")})` : ""} is replaced, and Telly restarts. Video files are not changed.</p>
+                  <p>The current library{restoring.showsHere ? ` (${plural(restoring.showsHere, "show")})` : ""} is replaced, and Terebi restarts. Video files are not changed.</p>
                   <div class="actions">
                     <button type="button" class="btn" disabled={restoreStep === "unpacking"} onclick={restore}>{restoreStep === "unpacking" ? "Restoring…" : "Restore and Restart"}</button>
                     <button type="button" class="btn quiet" disabled={restoreStep === "unpacking"} onclick={() => (restoring = null)}>Cancel</button>

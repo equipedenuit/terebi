@@ -1,8 +1,12 @@
 package com.telly.player
 
+import android.content.pm.ActivityInfo
+import android.content.res.Configuration
+import android.graphics.Color
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.OrientationEventListener
 import android.view.View
 import android.webkit.WebView
 import androidx.activity.enableEdgeToEdge
@@ -76,6 +80,41 @@ class MainActivity : TauriActivity() {
     if (wholeScreen) controller.hide(WindowInsetsCompat.Type.systemBars()) else controller.show(WindowInsetsCompat.Type.systemBars())
   }
 
+  /** Which way the player's button turned the screen: null while it follows the phone. */
+  private var turned: Boolean? = null
+  private val held by lazy {
+    object : OrientationEventListener(this) {
+      override fun onOrientationChanged(degrees: Int) {
+        if (degrees == ORIENTATION_UNKNOWN) return
+        val sideways = degrees in 60..120 || degrees in 240..300
+        val upright = degrees !in 30..330 || degrees in 150..210
+        if (turned == true && sideways || turned == false && upright) follow()
+      }
+    }
+  }
+
+  private fun follow() {
+    turned = null
+    held.disable()
+    if (wholeScreen) requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
+  }
+
+  fun turn(sideways: Boolean) {
+    turned = sideways
+    requestedOrientation = if (sideways) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+    if (held.canDetectOrientation()) held.enable()
+  }
+
+  /** The player was opened or left. */
+  fun setWhole(on: Boolean) {
+    wholeScreen = on
+    turned = null
+    held.disable()
+    setBars()
+    // Behind the camera's cutout, over the upright player.
+    findViewById<View>(android.R.id.content).setBackgroundColor(if (on) Color.rgb(18, 18, 18) else Color.TRANSPARENT)
+  }
+
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
@@ -83,8 +122,10 @@ class MainActivity : TauriActivity() {
     // Telly's pages keep clear of the bars, a camera's cutout and the keyboard, but for the player's.
     val content = findViewById<View>(android.R.id.content)
     ViewCompat.setOnApplyWindowInsetsListener(content) { view, insets ->
-      val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
-      if (wholeScreen) view.setPadding(0, 0, 0, 0) else view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+      val sideways = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+      val kept = WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime()
+      val bars = insets.getInsets(if (wholeScreen) kept else kept or WindowInsetsCompat.Type.systemBars())
+      if (wholeScreen && sideways) view.setPadding(0, 0, 0, 0) else view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
       WindowInsetsCompat.CONSUMED
     }
   }

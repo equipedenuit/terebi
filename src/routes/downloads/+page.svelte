@@ -73,7 +73,7 @@
 
   onMount(() => {
     app.dark = false;
-    setWindowTitle("Download — Telly");
+    setWindowTitle("Download — Terebi");
     callKept<Settings>("settings").then((s) => (settings = s)).catch(() => {});
     let timer: ReturnType<typeof setTimeout>;
     let stopped = false;
