@@ -97,6 +97,8 @@ pub struct Phone {
     wrong: Mutex<Wrong>,
     /// Phone: the episodes being got from the PC, and how each is going.
     getting: Mutex<Vec<Getting>>,
+    /// Phone: whether a dictionary is coming from the PC.
+    dictionary: AtomicBool,
     /// Phone: what its WebView said it plays, for the PC to go by.
     plays: Mutex<Plays>,
     get_wake: Condvar,
@@ -639,7 +641,7 @@ fn make(backend: &Backend, body: &Value) -> Result<Value> {
     let plays: Plays = serde_json::from_value(body["plays"].clone()).unwrap_or_default();
     let mut making = lock(&backend.phone.making);
     let mut waiting = lock(&backend.phone.waiting);
-    for id in ids {
+    for &id in &ids {
         let episode = backend.db.episode(id)?.ok_or_else(|| anyhow!("The episode is no longer in the library of the PC"))?;
         if matches!(making.get(&id).map(|m| m.state), Some("waiting" | "working" | "ready")) || (!making.contains_key(&id) && phone_copy(backend, id).is_file()) {
             continue;
@@ -651,6 +653,10 @@ fn make(backend: &Backend, body: &Value) -> Result<Value> {
         }
         making.insert(id, Making { state: "waiting", ..Default::default() });
         waiting.push_back((id, plays.clone()));
+    }
+    // Those you pressed Download for go before those the phone gets by itself.
+    if body["first"] == true {
+        waiting.make_contiguous().sort_by_key(|(id, _)| !ids.contains(id));
     }
     backend.phone.wake.notify_all();
     Ok(json!({}))
@@ -1134,6 +1140,7 @@ pub fn state(backend: &Backend) -> Value {
         "forgotten": backend.phone.forgotten.load(Ordering::SeqCst),
         "free": free_space(&copies(backend)),
         "getting": getting,
+        "dictionary": backend.phone.dictionary.load(Ordering::SeqCst),
         "downloading": *lock(&backend.phone.downloading),
         "sentAt": backend.db.setting_i64(SENT, 0),
         "reachable": lock(&backend.phone.away).is_none(),
@@ -1157,8 +1164,9 @@ pub fn pc_library(backend: &Backend) -> Result<Value> {
 }
 
 /// Takes in the PC's shows the phone has something of, with every episode
-/// of each (their subtitles too, for Previously on), the PC's settings and
-/// your dictionaries. `also` are shows to take in though the phone has
+/// of each (their subtitles too, for Previously on), and the PC's settings.
+/// Your dictionaries, hundreds of MB, come apart (`take_dictionaries`), so
+/// that no episode waits for them. `also` are shows to take in though the phone has
 /// nothing of them yet (they're being got).
 fn take_library(backend: &Backend, library: &Value, also: &[i64]) -> Result<()> {
     let have: Vec<i64> = backend.db.shows()?.iter().map(|s| s.id).collect();
@@ -1210,7 +1218,6 @@ fn take_library(backend: &Backend, library: &Value, also: &[i64]) -> Result<()> 
             backend.db.set_setting(key, value)?;
         }
     }
-    take_dictionaries(backend, library)?;
     Ok(())
 }
 
@@ -1239,7 +1246,16 @@ fn take_dictionaries(backend: &Backend, library: &Value) -> Result<()> {
     let dir = dictionaries_dir(backend);
     std::fs::create_dir_all(&dir)?;
     let mut have = have()?;
+    // Until this is over, however it ends.
+    struct Coming<'a>(&'a AtomicBool);
+    impl Drop for Coming<'_> {
+        fn drop(&mut self) {
+            self.0.store(false, Ordering::SeqCst);
+        }
+    }
+    let _coming = Coming(&backend.phone.dictionary);
     for (name, revision) in new(&have) {
+        backend.phone.dictionary.store(true, Ordering::SeqCst);
         let path = dir.join(&name);
         let _ = std::fs::remove_file(&path);
         let encoded = percent_encoding::utf8_percent_encode(&name, percent_encoding::NON_ALPHANUMERIC).to_string();
@@ -1278,9 +1294,30 @@ pub fn forget_dictionary(backend: &Backend, name: &str) -> Result<()> {
 
 /// Downloads `path` from the PC into `to`, carrying on from a `.part` left
 /// by a copy that stopped.
+///
+/// A copy that breaks off (the phone changed networks, or Android paused Telly)
+/// carries on where it stopped, as long as each try brings some more of it.
 fn get_file(backend: &Backend, path: &str, to: &Path, progress: &dyn Fn(u64)) -> Result<u64> {
+    let part = part_of(to);
+    let so_far = || std::fs::metadata(&part).map(|m| m.len()).unwrap_or(0);
+    loop {
+        let had = so_far();
+        match get_rest(backend, path, to, progress) {
+            Err(_) if so_far() > had => std::thread::sleep(Duration::from_millis(500)),
+            done => return done,
+        }
+    }
+}
+
+/// Where a file is kept until all of it came.
+fn part_of(to: &Path) -> PathBuf {
+    to.with_extension(format!("{}.part", to.extension().and_then(|e| e.to_str()).unwrap_or("")))
+}
+
+/// Gets what's missing of a file, in one go.
+fn get_rest(backend: &Backend, path: &str, to: &Path, progress: &dyn Fn(u64)) -> Result<u64> {
     let (address, token) = pc(backend)?;
-    let part = to.with_extension(format!("{}.part", to.extension().and_then(|e| e.to_str()).unwrap_or("")));
+    let part = part_of(to);
     std::fs::create_dir_all(to.parent().expect("a folder"))?;
     let have = std::fs::metadata(&part).map(|m| m.len()).unwrap_or(0);
     let mut response = agent(6 * 3600)
@@ -1327,11 +1364,12 @@ pub fn get(backend: &Arc<Backend>, ids: &[i64], plays: Option<Plays>) -> Result<
     keep_ids(backend, REMOVED, ids, false)?;
     keep_ids(backend, ASKED, ids, true)?;
     let library = ask(backend, "library", None)?;
-    get_from(backend, &library, ids)
+    get_from(backend, &library, ids, true)
 }
 
-/// Starts getting episodes that are in the PC's `library`.
-fn get_from(backend: &Backend, library: &Value, ids: &[i64]) -> Result<Value> {
+/// Starts getting episodes that are in the PC's `library`; those you asked for
+/// (`first`) go before those that come by themselves.
+fn get_from(backend: &Backend, library: &Value, ids: &[i64], first: bool) -> Result<Value> {
     let plays = lock(&backend.phone.plays).clone();
     let mut shows = Vec::new();
     let mut sizes = HashMap::new();
@@ -1345,7 +1383,7 @@ fn get_from(backend: &Backend, library: &Value, ids: &[i64]) -> Result<Value> {
         }
     }
     take_library(backend, library, &shows)?;
-    ask(backend, "make", Some(&json!({ "ids": ids, "plays": plays })))?;
+    ask(backend, "make", Some(&json!({ "ids": ids, "plays": plays, "first": first })))?;
     let mut getting = lock(&backend.phone.getting);
     for &id in ids {
         getting.retain(|g| g.id != id || g.state != "failed");
@@ -1354,6 +1392,9 @@ fn get_from(backend: &Backend, library: &Value, ids: &[i64]) -> Result<Value> {
         }
         let (show, size) = sizes.get(&id).copied().unwrap_or((0, 0));
         getting.push(Getting { id, show, state: "waiting", progress: 0.0, size, error: String::new() });
+    }
+    if first {
+        getting.sort_by_key(|g| !ids.contains(&g.id));
     }
     drop(getting);
     backend.phone.get_wake.notify_all();
@@ -1581,7 +1622,9 @@ pub fn card_added(backend: &Backend, episode_id: i64, note_id: i64) -> Result<Va
 /// Gives the PC what changed on the phone since last time, and takes in
 /// what changed on the PC for the shows the phone has.
 pub fn sync(backend: &Backend) -> Result<Value> {
-    synced_library(backend).map(|_| state(backend))
+    let library = synced_library(backend)?;
+    take_dictionaries(backend, &library)?;
+    Ok(state(backend))
 }
 
 /// Gives the PC what changed on the phone since last time, if anything did.
@@ -1662,7 +1705,7 @@ fn follow(backend: &Backend) -> Result<()> {
     let skip = |id: i64| removed.contains(&id) || getting.contains(&id) || backend.db.episode(id).ok().flatten().is_some_and(|e| e.media_state == "ready");
     let ids = next_to_get(&library, &wanted, &ids_in(backend, ASKED), backend.db.setting_bool(AUTO_GET, true), &skip);
     if !ids.is_empty() {
-        get_from(backend, &library, &ids)?;
+        get_from(backend, &library, &ids, false)?;
     }
     let progress = if wanted.is_empty() {
         None
@@ -1676,6 +1719,10 @@ fn follow(backend: &Backend) -> Result<()> {
         (all > 0.0).then(|| done / all)
     };
     *lock(&backend.phone.downloading) = progress;
+    // Dictionaries come once no episode does.
+    if lock(&backend.phone.getting).iter().all(|g| g.state == "failed") {
+        take_dictionaries(backend, &library)?;
+    }
     Ok(())
 }
 
@@ -1824,6 +1871,50 @@ mod tests {
         // A came before B failed: it's kept, and not sent again.
         assert_eq!(dictionaries(&phone), [("A.zip".to_string(), "1".to_string())]);
         assert_eq!(std::fs::read(dictionaries_dir(&phone).join("A.zip")).unwrap(), b"first");
+        drop(phone);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_shows_episodes_come_without_the_dictionaries() {
+        let (phone, dir) = library("no-dictionary");
+        // No PC answers: a dictionary asked for would fail.
+        let library = json!({ "shows": [], "settings": {}, "dictionaries": [{ "name": "A.zip", "revision": "1" }] });
+        take_library(&phone, &library, &[]).unwrap();
+        drop(phone);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_copy_that_breaks_off_carries_on_where_it_stopped() {
+        use std::io::{BufRead, BufReader, Write};
+        let (phone, dir) = library("broken-off");
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        phone.db.set_setting(PC, &json!({ "address": listener.local_addr().unwrap().to_string(), "token": "t" })).unwrap();
+        let pc = std::thread::spawn(move || {
+            let whole = b"0123456789";
+            // Four bytes at a time, though it says the rest is coming.
+            for _ in 0..3 {
+                let (mut stream, _) = listener.accept().unwrap();
+                let mut from = 0;
+                for line in BufReader::new(stream.try_clone().unwrap()).lines() {
+                    let line = line.unwrap().to_lowercase();
+                    if let Some(range) = line.strip_prefix("range: bytes=") {
+                        from = range.trim_end_matches('-').parse().unwrap();
+                    }
+                    if line.is_empty() {
+                        break;
+                    }
+                }
+                let rest = &whole[from..];
+                write!(stream, "HTTP/1.1 206 Partial Content\r\nContent-Length: {}\r\n\r\n", rest.len()).unwrap();
+                stream.write_all(&rest[..rest.len().min(4)]).unwrap();
+            }
+        });
+        let to = dir.join("copy.mkv");
+        assert_eq!(get_file(&phone, "video/1", &to, &|_| {}).unwrap(), 10);
+        assert_eq!(std::fs::read(&to).unwrap(), b"0123456789");
+        pc.join().unwrap();
         drop(phone);
         let _ = std::fs::remove_dir_all(dir);
     }

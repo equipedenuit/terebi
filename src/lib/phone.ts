@@ -26,6 +26,8 @@ export interface PhoneState {
   /** Room left on the phone, in bytes. */
   free: number;
   getting: Getting[];
+  /** Whether a dictionary is coming from the PC. */
+  dictionary?: boolean;
   /** When progress last went to the PC (unix ms; 0 never). */
   sentAt: number;
   /** How far the PC is with the downloads the phone waits for (0 to 1), while there are any. */

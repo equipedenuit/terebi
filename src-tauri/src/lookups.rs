@@ -278,6 +278,15 @@ fn open(backend: &Backend) -> Result<engine::Engine> {
     Ok(engine)
 }
 
+/// How Terebi's own dictionaries are: how many there are, how many are
+/// installed, the one being installed, and those left out.
+pub fn report(backend: &Backend) -> (usize, usize, String, Vec<String>) {
+    let (wanted, installed, failed) = (wanted(backend), map(backend, INSTALLED), map(backend, FAILED));
+    let done = wanted.iter().filter(|(name, revision)| installed.get(name).is_some_and(|d| d["revision"] == revision.as_str())).count();
+    let left_out = wanted.iter().filter(|(name, revision)| failed.get(name).and_then(Value::as_str) == Some(revision)).map(|(name, _)| name.clone()).collect();
+    (wanted.len(), done, lock(&backend.lookups.progress).installing.clone(), left_out)
+}
+
 /// The words `text` starts with, the longest first, each with what your
 /// dictionaries say of it, how common it is, its pitch and the inflections
 /// undone to find it; your dictionaries' own styles; and how their installing

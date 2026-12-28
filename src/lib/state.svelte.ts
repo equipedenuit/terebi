@@ -64,7 +64,7 @@ export function watchPhone(): () => void {
     // Without a PC, it is looked for again now and then.
     if (app.phone && !app.phone.pc && ++turns % 4 === 0) await connectPhone();
     if (stopped) return;
-    const now = !!app.phone?.reachable && app.phone.getting.some((g) => g.state !== "failed");
+    const now = !!app.phone?.reachable && (app.phone.getting.some((g) => g.state !== "failed") || !!app.phone.dictionary);
     // Android keeps Telly running meanwhile (GettingService.kt).
     if (now !== getting) keepRunning(now).catch(() => {});
     getting = now;

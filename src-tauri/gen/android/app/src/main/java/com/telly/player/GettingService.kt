@@ -24,7 +24,7 @@ class GettingService : Service() {
     val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
     val notification = NotificationCompat.Builder(this, CHANNEL)
       .setSmallIcon(R.drawable.ic_download)
-      .setContentTitle("Downloading episodes")
+      .setContentTitle("Downloading from the PC")
       .setContentIntent(open)
       .setOngoing(true)
       .build()

@@ -256,12 +256,19 @@ pub fn report(backend: &Backend) -> Report {
     let done = installed(backend);
     let state = lock(&backend.own_hachidori);
     let anki = state.anki.clone().unwrap_or_default();
+    // On Linux Hachidori can't run: Terebi looks words up itself, in dictionaries it installs itself.
+    let (total, installed, installing, failed) = if cfg!(target_os = "linux") {
+        crate::lookups::report(backend)
+    } else {
+        let installed = files.iter().filter(|(name, _, revision)| done.get(name).and_then(Value::as_str) == Some(revision)).count();
+        (files.len(), installed, state.installing.clone(), state.failed.keys().cloned().collect())
+    };
     Report {
         folder: dir.map(|d| d.to_string_lossy().into_owned()).unwrap_or_default(),
-        total: files.len(),
-        installed: files.iter().filter(|(name, _, revision)| done.get(name).and_then(Value::as_str) == Some(revision)).count(),
-        installing: state.installing.clone(),
-        failed: state.failed.keys().cloned().collect(),
+        total,
+        installed,
+        installing,
+        failed,
         model: anki.get("model").and_then(Value::as_str).map(str::to_string).unwrap_or_else(|| model(backend)),
         deck: anki.get("deck").and_then(Value::as_str).unwrap_or("").to_string(),
         anki_error: state.anki_error.clone(),
