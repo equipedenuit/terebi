@@ -146,11 +146,12 @@
     if (onPhone && !idle) wake();
   }
 
-  /** A press outside closed the popup: what's under it doesn't take that press's click too. */
+  /** A press outside closed the popup, or Explain: what's under it doesn't take that press's click too. */
   let shielded = $state(false);
   let shieldTimer: ReturnType<typeof setTimeout> | null = null;
   function pressOutside() {
-    closeLook();
+    if (look) closeLook();
+    else if (explaining) closeExplain();
     shielded = true;
     if (shieldTimer) clearTimeout(shieldTimer);
     shieldTimer = setTimeout(() => (shielded = false), 600);
@@ -903,6 +904,7 @@
     }
     if (e.detail !== 1 || dragged) return;
     clickToggled = false;
+    if (explaining) return closeExplain();
     clickTimer = setTimeout(() => {
       clickTimer = null;
       clickToggled = true;
@@ -2364,8 +2366,8 @@
     {/if}
   </div>
 
-  {#if look || shielded}
-    <div class="look-scrim" role="presentation" onpointerdown={pressOutside} onclick={() => (shielded = false)}></div>
+  {#if look || shielded || (onPhone && explaining)}
+    <div class="look-scrim" class:under={!look && !!explaining} role="presentation" onpointerdown={pressOutside} onclick={() => (shielded = false)}></div>
   {/if}
   {#if look}
     {#if !onPhone && !look.error && look.found.length}
@@ -2736,6 +2738,8 @@
 
 <style>
   .look-scrim { position: absolute; inset: 0; z-index: 29; }
+  /* Explain (z-index 28) stays over it. */
+  .look-scrim.under { z-index: 27; }
   /* While a word is looked up its line stays where it is, over what closes the popup, so another word can be tapped. */
   .subs.looking { z-index: 31; }
   /* --mark and --mark-ink, written out: an Android WebView before 111 reads no var() in a highlight, and marks nothing. */
