@@ -60,6 +60,8 @@
   let menu = $state<"" | "main" | "file" | "audio">("");
   /** The phone is held upright: the picture is at the top, and the lines are under it. */
   let portrait = $state(false);
+  /** Held sideways with its top, where the camera is, on the right. */
+  let cameraRight = $state(false);
   const upright = $derived(onPhone && portrait);
   /** When the list of lines was last scrolled by hand: it isn't moved for a moment after. */
   let scrolledAt = 0;
@@ -2275,11 +2277,16 @@
     };
     turned();
     held.addEventListener("change", turned);
+    // From one side to the other it stays sideways, which only the angle tells.
+    const side = () => (cameraRight = window.screen.orientation?.angle === 270);
+    side();
+    window.screen.orientation?.addEventListener("change", side);
     const stopPad = onPhone ? onPad({ press: padPress, scroll: (by) => !!look && (inPopup({ scroll: by }), true) }) : () => {};
     const stopSecond = onPhone ? onSecond(touched) : () => {};
     wake();
     return () => {
       held.removeEventListener("change", turned);
+      window.screen.orientation?.removeEventListener("change", side);
       stopPad();
       stopSecond();
       window.removeEventListener("beforeunload", unload);
@@ -2421,13 +2428,15 @@
 
   {#if beside}
     <div class="rail left" class:over={overPicture}>
-      <button type="button" onclick={prevLine}><i><Icon name="prevLine" /></i>Previous</button>
-      <button type="button" onclick={nextLine}><i><Icon name="nextLine" /></i>Next</button>
+      <div><button type="button" onclick={prevLine}><i><Icon name="prevLine" /></i>Previous</button></div>
+      <div><button type="button" onclick={nextLine}><i><Icon name="nextLine" /></i>Next</button></div>
     </div>
-    <div class="rail" class:over={overPicture}>
-      <button type="button" onclick={togglePlay}><i class="play"><Icon name={paused ? "play" : "pause"} /></i>{paused ? "Play" : "Pause"}</button>
-      <button type="button" onclick={replayLine}><i><Icon name="replay" /></i>Replay</button>
-      <button type="button" onclick={() => explainLine()}><i>?</i>Explain</button>
+    <div class="rail" class:whole={!cameraRight} class:over={overPicture}>
+      <div>
+        <button type="button" onclick={togglePlay}><i class="play"><Icon name={paused ? "play" : "pause"} /></i>{paused ? "Play" : "Pause"}</button>
+        <button type="button" onclick={replayLine}><i><Icon name="replay" /></i>Replay</button>
+      </div>
+      <div><button type="button" onclick={() => explainLine()}><i>?</i>Explain</button></div>
     </div>
   {/if}
 
@@ -2831,9 +2840,13 @@
   .skip { position: absolute; right: 20px; bottom: 236px; z-index: 6; height: 40px; padding: 0 18px; font: 600 14px/1 var(--font-ui); color: var(--vid-ink); background: var(--vid-panel); border: 1px solid rgba(255, 255, 255, .5); border-radius: 6px; cursor: pointer; }
   .skip:hover { background: #2a2a2e; }
   .skip.aside { right: 388px; }
-  /* Beside the picture, within reach of the thumbs. */
-  .rail { position: absolute; top: 0; right: 10px; bottom: 96px; z-index: 7; display: flex; flex-direction: column; justify-content: center; gap: 12px; pointer-events: none; }
-  .rail.left { right: auto; left: 10px; }
+  /* Beside the picture, in two halves around the camera, in the middle of its side; on the right in one piece where the camera isn't. */
+  .rail { position: absolute; top: 0; right: 18px; bottom: 0; z-index: 7; display: flex; flex-direction: column; gap: 56px; pointer-events: none; }
+  .rail div { flex: 1 1 0; display: flex; flex-direction: column; gap: 12px; }
+  .rail div:first-child { justify-content: flex-end; }
+  .rail.left { right: auto; left: 18px; }
+  .rail.whole { justify-content: center; gap: 18px; }
+  .rail.whole div { flex: none; gap: 18px; }
   .rail button { display: grid; justify-items: center; gap: 5px; min-width: 60px; padding: 0; border: 0; background: none; color: var(--vid-ink); font: 600 12px/1 var(--font-ui); cursor: pointer; pointer-events: auto; }
   .rail i { display: grid; place-items: center; width: 54px; height: 54px; border-radius: 50%; background: #212121; font: 700 20px/1 var(--font-ui); }
   .rail i.play { background: var(--vid-accent); color: #1a1a1a; }
