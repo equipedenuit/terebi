@@ -726,7 +726,10 @@
     </section>
     <section class="group">
       <h3>Playback</h3>
-      <div class="card">{@render episodes()}</div>
+      <div class="card">
+        {@render toggle("player.sideButtons", true, "Side buttons", "Shown in full screen while the controls are hidden.")}
+        {@render episodes()}
+      </div>
     </section>
     <section class="group">
       <h3>Recaps</h3>

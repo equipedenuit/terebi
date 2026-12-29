@@ -690,6 +690,7 @@
     if (!video) return;
     if (view) pickAudio(video, view.listedAudio);
     duration = lengthOf(video);
+    shape = video.videoHeight ? video.videoWidth / video.videoHeight : 0;
     const reload = reloadAt;
     reloadAt = null;
     const at = reload ? reload.t : startAt();
@@ -1008,6 +1009,21 @@
   function toggleResume() {
     settings["player.resumeAfterLookup"] = !resumeAfterLookup;
     call("setSetting", { key: "player.resumeAfterLookup", value: settings["player.resumeAfterLookup"] }).catch(() => {});
+  }
+
+  /** On the phone held sideways, the buttons used most are beside the picture while the controls are hidden: Previous and Next (line) on its left, Pause, Replay and Explain on its right. */
+  const sideButtons = $derived(onPhone && !upright && settings["player.sideButtons"] !== false);
+  /** Whether the side buttons show now: the controls, which have the same ones, are hidden, and no panel or card has their place. */
+  const beside = $derived(sideButtons && idle && !!view && !error && !videoError && !menu && !filterPanel && !transcript && !explaining && !recap && !montage && !bridge && !ended && !help);
+  let playerSize = $state({ width: 0, height: 0 });
+  /** The picture's width over its height (0 until it's known). */
+  let shape = $state(0);
+  /** No black beside the picture to put the side buttons in: they're over it. */
+  const overPicture = $derived(shape > 0 && (playerSize.width - playerSize.height * shape) / 2 < 76);
+
+  function toggleSideButtons() {
+    settings["player.sideButtons"] = settings["player.sideButtons"] === false;
+    call("setSetting", { key: "player.sideButtons", value: settings["player.sideButtons"] }).catch(() => {});
   }
 
   function toggleMenu() {
@@ -2317,7 +2333,7 @@
   }
 </script>
 
-<div class="player" class:on-pc={!onPhone} class:idle class:fresh class:paused class:compact={app.compact} class:upright data-pad-scope={controls ? "" : undefined} onpointermove={moved} role="application" aria-label="Player">
+<div class="player" bind:clientWidth={playerSize.width} bind:clientHeight={playerSize.height} class:railed={beside} class:on-pc={!onPhone} class:idle class:fresh class:paused class:compact={app.compact} class:upright data-pad-scope={controls ? "" : undefined} onpointermove={moved} role="application" aria-label="Player">
   <div class="pic" onpointerdown={picDown} onpointermove={picMove} onpointerleave={clearResume} onclick={picClick} ondblclick={picDoubleClick} role="presentation">
     {#if view && view.episode.mediaState === "ready"}
       {#each [0, 1] as k (k)}
@@ -2401,6 +2417,18 @@
     <button type="button" class="skip" class:aside={!upright && (transcript || filterPanel || !!menu || !!explaining)} onclick={skipOutro} title={after ? (after.preview ? "A preview follows the credits" : "A scene follows the credits") : undefined}>
       {after ? (after.preview ? "Skip to the preview" : "Skip to the scene after the credits") : "Skip outro"}
     </button>
+  {/if}
+
+  {#if beside}
+    <div class="rail left" class:over={overPicture}>
+      <button type="button" onclick={prevLine}><i><Icon name="prevLine" /></i>Previous</button>
+      <button type="button" onclick={nextLine}><i><Icon name="nextLine" /></i>Next</button>
+    </div>
+    <div class="rail" class:over={overPicture}>
+      <button type="button" onclick={togglePlay}><i class="play"><Icon name={paused ? "play" : "pause"} /></i>{paused ? "Play" : "Pause"}</button>
+      <button type="button" onclick={replayLine}><i><Icon name="replay" /></i>Replay</button>
+      <button type="button" onclick={() => explainLine()}><i>?</i>Explain</button>
+    </div>
   {/if}
 
   <div class="ptop">
@@ -2533,6 +2561,7 @@
           {/if}
           {@render stepper("Timing", `${nudge > 0 ? "+" : ""}${(nudge / 1000).toFixed(1)} s`, () => setNudge(nudge - 100), () => setNudge(nudge + 100))}
           {@render stepper("Timing from here on", "0.5 s", () => lateFromHere(-500), () => lateFromHere(500))}
+          {#if onPhone && !upright}{@render onOff("Side buttons", sideButtons, toggleSideButtons)}{/if}
           {@render onOff("Resume when the dictionary is closed", resumeAfterLookup, toggleResume)}
           {@render stepper("Speed", `${rate.toFixed(1)}×`, () => setRate(rate - 0.1), () => setRate(rate + 0.1), rate <= 0.5, rate >= 2)}
           {@render onOff("Boost dialogue", boost, toggleBoost)}
@@ -2802,6 +2831,17 @@
   .skip { position: absolute; right: 20px; bottom: 236px; z-index: 6; height: 40px; padding: 0 18px; font: 600 14px/1 var(--font-ui); color: var(--vid-ink); background: var(--vid-panel); border: 1px solid rgba(255, 255, 255, .5); border-radius: 6px; cursor: pointer; }
   .skip:hover { background: #2a2a2e; }
   .skip.aside { right: 388px; }
+  /* Beside the picture, within reach of the thumbs. */
+  .rail { position: absolute; top: 0; right: 10px; bottom: 96px; z-index: 7; display: flex; flex-direction: column; justify-content: center; gap: 12px; pointer-events: none; }
+  .rail.left { right: auto; left: 10px; }
+  .rail button { display: grid; justify-items: center; gap: 5px; min-width: 60px; padding: 0; border: 0; background: none; color: var(--vid-ink); font: 600 12px/1 var(--font-ui); cursor: pointer; pointer-events: auto; }
+  .rail i { display: grid; place-items: center; width: 54px; height: 54px; border-radius: 50%; background: #212121; font: 700 20px/1 var(--font-ui); }
+  .rail i.play { background: var(--vid-accent); color: #1a1a1a; }
+  .rail i :global(svg) { width: 22px; height: 22px; }
+  .rail button:active i { filter: brightness(1.25); }
+  .rail.over { opacity: .72; text-shadow: 0 1px 3px rgba(0, 0, 0, .9); }
+  .rail.over i { background: rgba(20, 20, 20, .8); text-shadow: none; }
+  .rail.over i.play { background: var(--vid-accent); }
   .tr-line { pointer-events: none; max-width: 86%; margin: 0 0 4px; padding: 4px 12px; border-radius: 6px; font: 500 calc(var(--sub-size, 36px) * .62)/1.35 var(--font-ui); color: var(--vid-ink); background: rgba(0, 0, 0, .72); text-align: center; white-space: pre-line; visibility: visible; }
   .ex-q { margin: 8px 0 0; padding-top: 12px; border-top: 1px solid var(--vid-edge); font: 600 14px/1.45 var(--font-ui); user-select: text; -webkit-user-select: text; }
   .ex-a { margin: 0; font: 400 14px/1.55 var(--font-ui); white-space: pre-line; user-select: text; -webkit-user-select: text; cursor: text; }
@@ -2944,6 +2984,7 @@
   .player:not(.on-pc) .ptop { padding: 8px 14px 30px; }
   .player:not(.on-pc, .upright) .side { top: 0; right: 0; bottom: 0; width: min(380px, 50%); border: 0; border-radius: 18px 0 0 18px; z-index: 28; }
   .player:not(.on-pc, .upright) .skip { bottom: 200px; }
+  .player.railed .skip:not(.aside) { right: 92px; }
   .player:not(.on-pc, .upright) .skip.aside { right: calc(min(380px, 50%) + 20px); }
   .player:not(.on-pc) .tx-ex { display: none; }
   .player:not(.on-pc) .tx-list li { grid-template-columns: 46px 1fr; }
