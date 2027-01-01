@@ -13,7 +13,7 @@
   import StatTiles from "$lib/StatTiles.svelte";
   import { callKept, errorText, kept, setWindowTitle, type Stats } from "$lib/api";
   import { app } from "$lib/state.svelte";
-  import { MONTHS, WEEKDAYS, addDays, count, dayKey, dayName, dayOf, daysBetween, duration, durationParts, num, span, weekdayName } from "$lib/stats";
+  import { MONTHS, WEEKDAYS, addDays, count, dayKey, dayName, dayOf, daysBetween, duration, durationParts, num, weekdayName } from "$lib/stats";
 
   const PERIODS: [Period, string][] = [["week", "Week"], ["month", "Month"], ["year", "Year"], ["all", "All Time"]];
   /** The charts' heights, in pixels. */
@@ -69,6 +69,10 @@
     return d === 0 ? `Same as ${what}` : `${d > 0 ? "Up" : "Down"} ${Math.abs(d)}% from ${what}`;
   }
 
+  /** "Dec 28 – Jan 3", written as in Mimizuku and Hitaru: the year shows with the months. */
+  const shortDay = (d: Date) => `${MONTHS[d.getMonth()].slice(0, 3)} ${d.getDate()}`;
+  const shortSpan = (a: Date, b: Date) => `${shortDay(a)} – ${a.getMonth() === b.getMonth() ? b.getDate() : shortDay(b)}`;
+
   /** A round step for an axis that climbs by about `x` a line. */
   function nice(x: number): number {
     const e = Math.pow(10, Math.floor(Math.log10(Math.max(1, x))));
@@ -103,7 +107,7 @@
         const x = period === "week" ? `${WEEKDAYS[d.getDay()].slice(0, 3)} ${d.getDate()}` : i % 7 === 0 ? String(d.getDate()) : "";
         buckets.push({ from: dayKey(d), to: dayKey(d), when: weekdayName(d), x, seconds: 0, episodes: 0, cards: 0 });
       }
-      range = period === "week" ? span(start, last) : `${MONTHS[start.getMonth()]} ${start.getFullYear()}`;
+      range = period === "week" ? shortSpan(start, last) : `${MONTHS[start.getMonth()]} ${start.getFullYear()}`;
       since = `in this ${period}`;
       before = ago ? `the ${period} before` : `the same days of last ${period}`;
     } else {
@@ -393,10 +397,10 @@
   .readout, .sec-count { font-size: 13px; color: var(--ink-2); }
   .note { font-size: 14px; color: var(--ink-2); }
 
-  /* charts: hairline grid, labels in mono at the left, a hit area as wide as each column */
+  /* charts: hairline grid, labels at the left, a hit area as wide as each column */
   .chart { display: flex; gap: 10px; }
   .axis { position: relative; flex: none; width: 40px; }
-  .axis span { position: absolute; right: 0; transform: translateY(50%); font: 11px/1 var(--font-mono); color: var(--ink-2); white-space: nowrap; }
+  .axis span { position: absolute; right: 0; transform: translateY(50%); font: 11.5px/1 var(--font-ui); font-variant-numeric: tabular-nums; color: var(--ink-2); white-space: nowrap; }
   .plot-col { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
   .plot { position: relative; border-bottom: 1px solid var(--rule-2); }
   .gl { position: absolute; left: 0; right: 0; border-top: 1px solid var(--rule); }
@@ -416,9 +420,9 @@
   .w-total { display: flex; flex-direction: column; gap: 4px; }
   .w-total p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; font-size: 15px; color: var(--ink-2); }
   .w-n { font: 600 40px/1.05 var(--font-display); letter-spacing: -.02em; color: var(--ink); }
-  .w-gain { font-size: 12.5px; color: var(--ink-2); }
+  .w-gain { font-size: 13px; color: var(--ink-2); }
   .meter { display: flex; flex-direction: column; gap: 7px; }
-  .m-text { display: flex; justify-content: space-between; gap: 12px; font-size: 13.5px; }
+  .m-text { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; }
   .m-pct { font-weight: 600; font-variant-numeric: tabular-nums; }
   .m-bar { display: block; height: 8px; border-radius: 4px; overflow: hidden; background: var(--sunk); }
   .m-bar i { display: block; height: 100%; border-radius: 4px; background: var(--accent); }
@@ -438,7 +442,7 @@
   .fin:not(:disabled):hover :global(.cv) { transform: translateY(-2px); }
   .fin:disabled { cursor: default; }
   .fin:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
-  .f-title { margin-top: 9px; font: 600 13.5px/1.3 var(--font-ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .f-what { font-size: 12.5px; line-height: 1.3; color: var(--ink-2); }
+  .f-title { margin-top: 9px; font: 600 13px/1.3 var(--font-ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .f-what { font-size: 13px; line-height: 1.3; color: var(--ink-2); }
   .f-sub { font-size: 12px; line-height: 1.3; color: var(--ink-2); }
 </style>

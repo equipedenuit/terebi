@@ -326,7 +326,7 @@
   .eh.second { margin-top: 16px; }
   .chart { display: flex; gap: 10px; }
   .axis { position: relative; flex: none; width: 34px; }
-  .axis span { position: absolute; right: 0; transform: translateY(50%); font: 11px/1 var(--font-mono); color: var(--ink-2); white-space: nowrap; }
+  .axis span { position: absolute; right: 0; transform: translateY(50%); font: 11.5px/1 var(--font-ui); font-variant-numeric: tabular-nums; color: var(--ink-2); white-space: nowrap; }
   .plot { position: relative; flex: 1; min-width: 0; border-bottom: 1px solid var(--rule-2); }
   .gl { position: absolute; left: 0; right: 0; border-top: 1px solid var(--rule); }
   .cols { position: absolute; inset: 0; display: flex; }
@@ -341,7 +341,7 @@
   .many .dot:not(.big) { display: none; }
   .xl { display: flex; height: 15px; margin-left: 44px; }
   .xl > span { flex: 1 1 0; min-width: 0; position: relative; }
-  .xl > span > span { position: absolute; left: 50%; top: 0; transform: translateX(-50%); white-space: nowrap; font: 11px/1.3 var(--font-mono); color: var(--ink-2); }
+  .xl > span > span { position: absolute; left: 50%; top: 0; transform: translateX(-50%); white-space: nowrap; font: 11.5px/1.3 var(--font-ui); color: var(--ink-2); }
   .hits { left: 44px; }
   .hit { flex: 1 1 0; min-width: 0; height: 100%; padding: 0; border: 0; background: transparent; cursor: default; }
   .hit:focus-visible { outline-offset: -2px; }
@@ -355,11 +355,11 @@
   /* words you mined */
   .mined { list-style: none; padding: 0; border-top: 1px solid var(--rule); }
   .mined li { display: grid; grid-template-columns: minmax(120px, 200px) minmax(0, 1fr) auto; align-items: center; gap: 6px 20px; padding: 10px 4px; border-bottom: 1px solid var(--rule); }
-  .m-word { font: 800 20px/1.25 var(--font-jp-title); min-width: 0; overflow-wrap: anywhere; }
+  .m-word { font: 700 20px/1.25 var(--font-jp-title); min-width: 0; overflow-wrap: anywhere; }
   .m-line { min-width: 0; font: 500 15px/1.5 var(--font-jp); }
   .m-line mark { font-weight: 700; color: inherit; background: linear-gradient(transparent 58%, var(--mark-soft) 58%); }
   .m-ep { font-size: 13px; color: var(--ink-2); white-space: nowrap; }
   @media (max-width: 599px) { .mined li { grid-template-columns: minmax(0, 1fr) auto; } .m-line { grid-column: 1 / -1; grid-row: 2; } }
-  .more { display: flex; align-items: center; gap: 14px; padding: 4px 4px 0; font-size: 13.5px; color: var(--ink-2); }
+  .more { display: flex; align-items: center; gap: 14px; padding: 4px 4px 0; font-size: 13px; color: var(--ink-2); }
   .more .link-btn { color: var(--ink); }
 </style>

@@ -195,7 +195,7 @@
 
 <style>
   /* The player is always dark, and so is a scene. */
-  .scene { width: min(880px, 100%); max-height: 100%; overflow: auto; background: var(--vid-panel); border: 1px solid var(--vid-edge); border-radius: 12px; color: var(--vid-ink); box-shadow: var(--shadow-lg); scrollbar-width: thin; }
+  .scene { width: min(880px, 100%); max-height: 100%; overflow: auto; background: var(--vid-panel); border: 1px solid var(--vid-edge); border-radius: 10px; color: var(--vid-ink); box-shadow: var(--shadow-lg); scrollbar-width: thin; }
   .scene:focus { outline: none; }
   .scene :focus-visible { outline-color: var(--vid-ink); }
   .sc-head { display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 18px; }
@@ -211,7 +211,7 @@
   .sc-video video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; cursor: pointer; }
   .sc-note { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 0 24px; text-align: center; font-size: 14px; color: var(--vid-ink-2); }
   .sc-subs { position: absolute; left: 0; right: 0; bottom: 7%; display: flex; flex-direction: column; align-items: center; gap: 2px; pointer-events: none; }
-  .sub-line { max-width: 86%; margin: 0; padding: 2px 14px 4px; font: 700 28px/1.42 var(--font-jp); color: var(--sub-ink); text-align: center; letter-spacing: .03em; text-shadow: 1px 1px 0 var(--sub-edge), -1px 1px 0 var(--sub-edge), 1px -1px 0 var(--sub-edge), -1px -1px 0 var(--sub-edge), 0 2px 0 var(--sub-edge), 0 -2px 0 var(--sub-edge), 2px 0 0 var(--sub-edge), -2px 0 0 var(--sub-edge), 0 3px 10px rgba(0, 0, 0, .55); }
+  .sub-line { max-width: 86%; margin: 0; padding: 2px 14px 4px; font: 700 30px/1.42 var(--font-jp); color: var(--sub-ink); text-align: center; letter-spacing: .03em; text-shadow: 1px 1px 0 var(--sub-edge), -1px 1px 0 var(--sub-edge), 1px -1px 0 var(--sub-edge), -1px -1px 0 var(--sub-edge), 0 2px 0 var(--sub-edge), 0 -2px 0 var(--sub-edge), 2px 0 0 var(--sub-edge), -2px 0 0 var(--sub-edge), 0 3px 10px rgba(0, 0, 0, .55); }
   .sub-line mark { background: none; color: var(--mark); }
   .sc-seek { display: flex; align-items: center; gap: 12px; padding: 12px 18px 2px; }
   .sc-clock { font: 500 12px/1 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--vid-ink-2); }

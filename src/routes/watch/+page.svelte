@@ -1028,6 +1028,18 @@
     call("setSetting", { key: "player.sideButtons", value: settings["player.sideButtons"] }).catch(() => {});
   }
 
+  /** Held upright, the lines are written from top to bottom, and the next one is on the left. */
+  const vertical = $derived(upright && settings["player.vertical"] !== false);
+
+  function toggleVertical() {
+    settings["player.vertical"] = settings["player.vertical"] === false;
+    scrolledAt = 0;
+    call("setSetting", { key: "player.vertical", value: settings["player.vertical"] }).catch(() => {});
+  }
+
+  /** The room beside the picture, which the band of the subtitles leaves out. */
+  const besidePicture = $derived(shape > 0 ? Math.max(0, (playerSize.width - playerSize.height * shape) / 2) : 0);
+
   function toggleMenu() {
     menu = menu || filterPanel ? "" : "main";
     filterPanel = false;
@@ -2219,12 +2231,23 @@
   }
   const dropTranslation = () => (showTranslation = false);
 
-  // Keep the transcript on the line playing.
+  // Keep the transcript on the line playing. When the lines turn, it is there at once: the whole episode would scroll by.
+  let laid: boolean | null = null;
   $effect(() => {
     if (!(transcript || upright) || !txList || current < 0) return;
     const el = txList.querySelector<HTMLElement>(`[data-i="${current}"]`);
     if (!el || Date.now() - scrolledAt < 4000) return;
-    if (upright) txList.scrollTo({ top: el.offsetTop - (txList.clientHeight - el.offsetHeight) / 2, behavior: "smooth" });
+    void vertical;
+    if (vertical) {
+      const [box, line] = [txList.getBoundingClientRect(), el.getBoundingClientRect()];
+      // The line before stays in sight on the right, as in Mimizuku.
+      const behavior = laid === vertical ? "smooth" : "auto";
+      laid = vertical;
+      txList.scrollBy({ left: line.right - box.right + Math.max(8, Math.min(box.width * 0.2, (box.width - line.width) / 2)), behavior });
+    } else if (upright) {
+      txList.scrollTo({ top: el.offsetTop - Math.max(12, Math.min(txList.clientHeight * 0.2, (txList.clientHeight - el.offsetHeight) / 2)), behavior: laid === vertical ? "smooth" : "auto" });
+      laid = vertical;
+    }
     else el.scrollIntoView({ block: "nearest" });
   });
 
@@ -2249,8 +2272,12 @@
     if (!resumeAfterLookup) pausedByHover = false;
   };
 
+  // Full screen, everything around the picture is black. Held upright, the lines are a page like the others: light or dark.
+  $effect(() => {
+    app.dark = !upright;
+  });
+
   onMount(() => {
-    app.dark = true;
     frame = requestAnimationFrame(loop);
     tickTimer = setInterval(sendTick, 1000);
     window.addEventListener("keydown", onKey);
@@ -2397,10 +2424,10 @@
       <HachidoriPopup found={look.found} source={look.source} sentence={lineText(look.source).text} offset={look.offset} adding="" onadd={addLookedUpCard} />
     {:else if !(second.on && look.there)}
       <!-- With a second screen, what the word means is there, off the picture. -->
-      <LookupPopup bind:this={popup} found={look.found} error={look.error} onadd={addLookedUpCard} under={upright ? (look.source.closest("li") ?? null) : onPhone ? subsBox : null} />
+      <LookupPopup bind:this={popup} found={look.found} error={look.error} onadd={addLookedUpCard} sheet={upright} onclose={closeLook} under={upright ? (look.source.closest("li") ?? null) : onPhone ? subsBox : null} />
     {/if}
   {/if}
-  <div class="subs" class:off={!subsOn} class:looking={!!look} style:--sub-size={subFont} style:--sub-lift="{subLift}%" bind:this={subsBox}>
+  <div class="subs" class:off={!subsOn} class:looking={!!look} class:lit={onScreen.length + translated.length > 0} style:--beside="{besidePicture}px" style:--sub-size={subFont} style:--sub-lift="{subLift}%" bind:this={subsBox}>
     {#each translated as line (line.start + line.text)}
       <p class="tr-line">{line.speaker ? `(${line.speaker}) ` : ""}{line.text}</p>
     {/each}
@@ -2440,13 +2467,14 @@
     </div>
   {/if}
 
+  {#if upright}<button type="button" class="pbtn corner" aria-label="Full Screen" title="Full Screen" onclick={() => turnScreen(true)}><Icon name="full" /></button>{/if}
   <div class="ptop">
     <button type="button" class="pbtn" aria-label="Back" title="Back" onclick={() => leave("/")}><Icon name="back" /></button>
     {#if view}
       <span class="ptitle"><b title={view.show.title}>{view.show.title}</b>{#if !view.movie}<span>Episode {view.episode.number} of {view.count}</span>{/if}</span>
       <span class="grow"></span>
       {#if view.episode.subsState !== "synced"}<span class="subnote wide" title={view.episode.subsFile}>{syncNote}</span>{/if}
-      {#if upright}<button type="button" class="pbtn" aria-label="Settings" title="Settings" onclick={toggleMenu}><Icon name="gear" /></button>{/if}
+      {#if upright}<button type="button" class="pbtn lay" lang="ja" aria-label={vertical ? "Horizontal Lines" : "Vertical Lines"} title={vertical ? "Horizontal Lines" : "Vertical Lines"} onclick={toggleVertical}>{vertical ? "横" : "縦"}</button><button type="button" class="pbtn" aria-label="Settings" title="Settings" onclick={toggleMenu}><Icon name="gear" /></button>{/if}
     {/if}
   </div>
 
@@ -2487,6 +2515,15 @@
       </div>
       <span class="ptime">{clock(duration)}</span>
     </div>
+    {#if upright}
+    <div class="deck">
+      <button type="button" onclick={replayLine}><Icon name="replay" />Replay</button>
+      <button type="button" onclick={prevLine}><Icon name="prevLine" />Previous</button>
+      <button type="button" class="go" data-pad-first aria-label={paused ? "Play" : "Pause"} onclick={togglePlay}><Icon name={paused ? "play" : "pause"} /></button>
+      <button type="button" onclick={nextLine}><Icon name="nextLine" />Next</button>
+      <button type="button" onclick={() => explainLine()}><Icon name="speech" />Explain</button>
+    </div>
+    {:else}
     <div class="prow">
       <button type="button" class="pbtn play" data-pad-first aria-label={paused ? "Play" : "Pause"} onclick={togglePlay}><Icon name={paused ? "play" : "pause"} /></button>
       <button type="button" class="pbtn" aria-label="Previous line" title="Previous line (←)" onclick={prevLine}><Icon name="prevLine" /></button>
@@ -2500,17 +2537,18 @@
           onpointerup={(e) => { const slider = e.currentTarget; setTimeout(() => slider.blur()); }} />
       {/if}
       <span class="grow"></span>
-      {#if !upright}<button type="button" class="pill wide" class:on={!!trLine} title="Translate the line (R)" onclick={translateLine}>Translate</button>{/if}
+      <button type="button" class="pill wide" class:on={!!trLine} title="Translate the line (R)" onclick={translateLine}>Translate</button>
       <button type="button" class="pill wide" class:on={!!explaining} title="Explain the line with {asked} (E)" onclick={() => explainLine()}>Explain</button>
-      {#if !upright}{@render tools()}{/if}
+      {@render tools()}
       {#if onPhone}
-        <button type="button" class="pbtn turn" aria-label={upright ? "Full Screen" : "Vertical View"} title={upright ? "Full Screen" : "Vertical View"} onclick={() => turnScreen(upright)}><Icon name={upright ? "full" : "exitFull"} /></button>
+        <button type="button" class="pbtn turn" aria-label="Vertical View" title="Vertical View" onclick={() => turnScreen(false)}><Icon name="exitFull" /></button>
       {:else}
         <button type="button" class="pbtn" class:on={app.compact} aria-label={app.compact ? "Back to the full window" : "Small player on top of other windows"}
           title="{app.compact ? "Back to the full window" : "Small player on top of other windows"} (I)" onclick={toggleCompact}><Icon name="mini" /></button>
         <button type="button" class="pbtn wide" aria-label="Fullscreen" title="Fullscreen (F)" onclick={toggleFull}><Icon name={app.fullscreen ? "exitFull" : "full"} /></button>
       {/if}
     </div>
+    {/if}
   </div>
 
   {#snippet tools()}
@@ -2570,6 +2608,7 @@
           {/if}
           {@render stepper("Timing", `${nudge > 0 ? "+" : ""}${(nudge / 1000).toFixed(1)} s`, () => setNudge(nudge - 100), () => setNudge(nudge + 100))}
           {@render stepper("Timing from here on", "0.5 s", () => lateFromHere(-500), () => lateFromHere(500))}
+          {#if upright}{@render onOff("Vertical lines", vertical, toggleVertical)}{/if}
           {#if onPhone && !upright}{@render onOff("Side buttons", sideButtons, toggleSideButtons)}{/if}
           {@render onOff("Resume when the dictionary is closed", resumeAfterLookup, toggleResume)}
           {@render stepper("Speed", `${rate.toFixed(1)}×`, () => setRate(rate - 0.1), () => setRate(rate + 0.1), rate <= 0.5, rate >= 2)}
@@ -2607,7 +2646,7 @@
   {/if}
 
   {#if upright || (transcript && !explaining && !filterPanel && !menu)}
-    <aside class="tx side lines" aria-label="Transcript" data-pad-scope>
+    <aside class="tx side lines" class:vertical aria-label="Transcript" data-pad-scope>
       {#if !upright}
         <div class="tx-head"><b>Transcript</b><button type="button" class="pbtn" aria-label="Close" title="Close (T)" onclick={() => (transcript = false)}><Icon name="x" /></button></div>
       {/if}
@@ -2619,14 +2658,23 @@
             <button type="button" class="tt" onclick={() => seekTo(lineStart(l))}>{clock(l.start)}</button>
             <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
             <p class="ln" lang="ja" onpointerenter={hoverText} onclick={(e) => tapWord(e, l)}>{@html lineHtml(l)}</p>
+            {#if upright && !vertical && i === current}<button type="button" class="tr-btn" class:on={!!below} aria-label="Translate Line" title="Translate Line" disabled={trLine?.waiting} onclick={translateLine}><Icon name="translate" /></button>{/if}
             <button type="button" class="tx-ex" title="Explain this line" onclick={() => explainLine(lines.indexOf(l))}>Explain</button>
-            {#if below}<p class="ln-tr" lang={tr?.language}>{below}</p>
-            {:else if upright && i === current && !(tr?.lines[places.get(l) ?? -1] && trOn)}<button type="button" class="ln-tr ask" disabled={trLine?.waiting} onclick={translateLine}>{trLine?.waiting ? "Translating…" : "Translate"}</button>{/if}
+            {#if vertical}<!-- Under the lines. -->
+            {:else if below}<p class="ln-tr" lang={tr?.language}>{below}</p>
+            {:else if upright && i === current && trLine?.waiting}<p class="ln-tr">…</p>{/if}
           </li>
         {:else}
           <li class="tx-empty">No subtitles.</li>
         {/each}
       </ol>
+      {#if vertical && dialogue[current]}
+        {@const below = translationOf(dialogue[current])}
+        <div class="foot">
+          <button type="button" class="tr-btn" class:on={!!below} aria-label="Translate Line" title="Translate Line" disabled={trLine?.waiting} onclick={translateLine}><Icon name="translate" /></button>
+          <p lang={tr?.language}>{below || (trLine?.waiting ? "…" : "")}</p>
+        </div>
+      {/if}
     </aside>
   {/if}
 
@@ -2798,22 +2846,26 @@
   /* On the phone they're near the bottom, and rise when the controls show. */
   .player:not(.on-pc, .upright) .subs { transition: bottom .15s; }
   .player.idle:not(.on-pc, .upright) .subs:not(.montage-subs) { bottom: calc(18px + var(--sub-lift, 0%)); }
-  .sub-line { pointer-events: auto; max-width: 86%; margin: 0; padding: 2px 14px 4px; border-radius: 6px; font: 700 var(--sub-size, 36px)/1.42 var(--font-jp); color: var(--sub-ink); text-align: center; letter-spacing: .03em; user-select: text; -webkit-user-select: text; cursor: text; text-shadow: 1px 1px 0 var(--sub-edge), -1px 1px 0 var(--sub-edge), 1px -1px 0 var(--sub-edge), -1px -1px 0 var(--sub-edge), 0 2px 0 var(--sub-edge), 0 -2px 0 var(--sub-edge), 2px 0 0 var(--sub-edge), -2px 0 0 var(--sub-edge), 0 3px 10px rgba(0, 0, 0, .55); transition: filter .2s; }
+  .sub-line { pointer-events: auto; max-width: 86%; margin: 0; padding: 2px 14px 4px; border-radius: 6px; font: 700 var(--sub-size, 36px)/1.42 var(--font-jp-title); color: var(--sub-ink); text-align: center; letter-spacing: .03em; user-select: text; -webkit-user-select: text; cursor: text; text-shadow: 1px 1px 0 var(--sub-edge), -1px 1px 0 var(--sub-edge), 1px -1px 0 var(--sub-edge), -1px -1px 0 var(--sub-edge), 0 2px 0 var(--sub-edge), 0 -2px 0 var(--sub-edge), 2px 0 0 var(--sub-edge), -2px 0 0 var(--sub-edge), 0 3px 10px rgba(0, 0, 0, .55); transition: filter .2s; }
   .sub-line :global(rt) { font-size: .42em; font-weight: 500; letter-spacing: 0; }
   .sub-line.blur { filter: blur(9px); }
   .sub-line.blur:hover { filter: none; }
+  /* The band the subtitles are on. It stops with the text, like the current line in the upright player. */
+  .subs.lit:not(.off) { width: fit-content; max-width: min(86%, 100% - 2 * var(--beside, 0px) - 24px); margin-inline: auto; padding: 2px 8px 4px; border-radius: 10px; box-sizing: border-box; background: rgba(64, 35, 18, .8); }
+  .subs.lit:not(.off) .sub-line { max-width: 100%; padding-block: 1px 2px; line-height: 1.32; text-shadow: none; -webkit-text-stroke: 0; }
+  .subs.lit:not(.off) .tr-line { background: none; }
   .subs.off .sub-line { visibility: hidden; }
   /* A line being looked up shows, whatever hides the subtitles. */
   .subs.off.looking .sub-line { visibility: visible; }
   .subs.looking .sub-line.blur { filter: none; }
   .speaker { font-size: .5em; font-weight: 500; opacity: .75; margin-right: .5em; vertical-align: middle; }
   .paused-note { position: absolute; top: 62px; left: 20px; z-index: 6; font: 500 13px/1 var(--font-ui); color: var(--vid-ink-2); text-shadow: 0 1px 3px rgba(0, 0, 0, .9); pointer-events: none; }
-  .flash { position: absolute; top: 62px; left: 50%; transform: translateX(-50%); z-index: 8; font: 600 14px/1 var(--font-ui); background: var(--vid-panel); border: 1px solid var(--vid-edge); padding: 9px 14px; border-radius: 8px; pointer-events: none; }
+  .flash { position: absolute; top: 62px; left: 50%; transform: translateX(-50%); z-index: 8; font: 600 14px/1 var(--font-ui); background: var(--vid-panel); border: 1px solid var(--vid-edge); padding: 9px 14px; border-radius: 10px; pointer-events: none; }
   .ptop { position: absolute; left: 0; right: 0; top: 0; z-index: 6; display: flex; align-items: center; gap: 10px; padding: 10px 14px 34px; background: linear-gradient(180deg, rgba(0, 0, 0, .6), transparent); transition: opacity .25s; }
   .ptitle { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
   .ptitle b { font: 600 15px/1.2 var(--font-ui); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ptitle span { font-size: 13px; color: var(--vid-ink-2); white-space: nowrap; }
-  .subnote { display: inline-flex; align-items: center; gap: 6px; font: 500 12.5px/1 var(--font-ui); color: var(--vid-ink-2); margin-right: 4px; white-space: nowrap; }
+  .subnote { display: inline-flex; align-items: center; gap: 6px; font: 500 13px/1 var(--font-ui); color: var(--vid-ink-2); margin-right: 4px; white-space: nowrap; }
   .subnote :global(svg) { width: 13px; height: 13px; color: var(--vid-ok); }
   .pctl { position: absolute; left: 0; right: 0; bottom: 0; z-index: 6; padding: 46px 20px 10px; background: linear-gradient(180deg, transparent, rgba(0, 0, 0, .82)); transition: opacity .25s; }
   /* Its shade above the controls lets a touch through to the subtitles under it. */
@@ -2859,13 +2911,13 @@
   .ex-q { margin: 8px 0 0; padding-top: 12px; border-top: 1px solid var(--vid-edge); font: 600 14px/1.45 var(--font-ui); user-select: text; -webkit-user-select: text; }
   .ex-a { margin: 0; font: 400 14px/1.55 var(--font-ui); white-space: pre-line; user-select: text; -webkit-user-select: text; cursor: text; }
   .ex-ask { display: flex; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--vid-edge); }
-  .ex-ask input { flex: 1; min-width: 0; height: 34px; padding: 0 10px; font: 400 14px/1 var(--font-ui); color: var(--vid-ink); background: rgba(255, 255, 255, .07); border: 1px solid var(--vid-edge); border-radius: 6px; }
+  .ex-ask input { flex: 1; min-width: 0; height: 34px; padding: 0 10px; font: 400 14px/1 var(--font-ui); color: var(--vid-ink); background: var(--vid-hover); border: 1px solid var(--vid-edge); border-radius: 6px; }
   .ex-ask input:focus-visible { outline: 2px solid var(--vid-ink); outline-offset: 1px; }
   .ex-ask button { height: 34px; padding: 0 14px; font: 600 13px/1 var(--font-ui); color: var(--vid); background: var(--vid-ink); border: 0; border-radius: 6px; cursor: pointer; }
   .ex-ask button:disabled { opacity: .42; cursor: default; }
   .ex-more { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 12px 0; border-top: 1px solid var(--vid-edge); }
   .ex-more + .ex-ask { padding-top: 8px; border-top: 0; }
-  .ex-more button { height: 30px; padding: 0 12px; font: 600 12.5px/1 var(--font-ui); color: var(--vid-ink); background: rgba(255, 255, 255, .07); border: 1px solid var(--vid-edge); border-radius: 6px; cursor: pointer; }
+  .ex-more button { height: 30px; padding: 0 12px; font: 600 13px/1 var(--font-ui); color: var(--vid-ink); background: var(--vid-hover); border: 1px solid var(--vid-edge); border-radius: 6px; cursor: pointer; }
   .ex-more button:hover:not(:disabled) { background: var(--vid-hover); }
   .ex-more button:disabled { opacity: .42; cursor: default; }
   .prow { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
@@ -2886,20 +2938,20 @@
   .ptime { min-width: 34px; font: 500 13px/1 var(--font-ui); color: var(--vid-ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .ptime:last-child { text-align: right; }
   .set { flex: 1; min-height: 0; overflow: auto; padding: 0 18px 14px; }
-  .set-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 50px; padding: 4px 0; border: 0; border-bottom: 1px solid var(--vid-edge); background: none; color: var(--vid-ink); font: 600 14.5px/1.3 var(--font-ui); text-align: left; }
+  .set-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 50px; padding: 4px 0; border: 0; border-bottom: 1px solid var(--vid-edge); background: none; color: var(--vid-ink); font: 600 15px/1.3 var(--font-ui); text-align: left; }
   .set-row:last-child { border-bottom: 0; }
   button.set-row { cursor: pointer; }
   .set-row > span:first-child { flex: 1; min-width: 0; }
-  .set-row small { flex: none; max-width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 13.5px/1.3 var(--font-ui); color: var(--vid-ink-2); }
+  .set-row small { flex: none; max-width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 13px/1.3 var(--font-ui); color: var(--vid-ink-2); }
   .set-row > :global(svg) { flex: none; width: 16px; height: 16px; color: var(--vid-ink-2); }
-  .set-row.file > span:first-child { overflow-wrap: anywhere; font-weight: 500; font-size: 13.5px; }
+  .set-row.file > span:first-child { overflow-wrap: anywhere; font-weight: 500; font-size: 13px; }
   .set-row.file.on { color: var(--vid-accent); }
   .set-row:disabled { opacity: .5; cursor: default; }
   .steps { flex: none; display: flex; align-items: center; }
   .steps b { min-width: 58px; text-align: center; font: 500 14px/1 var(--font-ui); font-variant-numeric: tabular-nums; }
   .steps button { width: 40px; height: 36px; border: 0; border-radius: 10px; background: var(--vid-hover); color: var(--vid-ink); font: 500 20px/1 var(--font-ui); cursor: pointer; }
   .steps button:disabled { opacity: .35; cursor: default; }
-  .sw { flex: none; position: relative; width: 44px; height: 26px; border-radius: 13px; background: rgba(255, 255, 255, .2); transition: background .15s; }
+  .sw { flex: none; position: relative; width: 44px; height: 26px; border-radius: 13px; background: var(--vid-off, rgba(255, 255, 255, .2)); transition: background .15s; }
   .sw::after { content: ""; position: absolute; left: 3px; top: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--vid-ink); transition: transform .15s; }
   .sw.on { background: var(--vid-accent); }
   .sw.on::after { transform: translateX(18px); background: #1a1a1a; }
@@ -2910,20 +2962,19 @@
   .tx-list { list-style: none; margin: 0; padding: 6px; overflow: auto; flex: 1; }
   .tx-list li { display: grid; grid-template-columns: 46px 1fr; gap: 8px; padding: 6px 8px; border-radius: 6px; }
   .tx-list li:hover { background: var(--vid-hover); }
-  .tx-list li.cur { background: rgba(255, 255, 255, .08); }
-  .tt { all: unset; cursor: pointer; font: 500 12.5px/1.95 var(--font-ui); font-variant-numeric: tabular-nums; color: var(--vid-ink-2); }
+  .tx-list li.cur { background: #4a2a17; }
+  .tt { all: unset; cursor: pointer; font: 500 13px/1.95 var(--font-ui); font-variant-numeric: tabular-nums; color: var(--vid-ink-2); }
   .tt:hover { color: var(--vid-ink); }
-  .ln { margin: 0; font: 500 15px/1.6 var(--font-jp); user-select: text; -webkit-user-select: text; cursor: text; }
+  .ln { margin: 0; font: 500 15px/1.6 var(--font-jp-title); user-select: text; -webkit-user-select: text; cursor: text; }
   .ln :global(rt) { font-size: .5em; }
   .tr-line.below { margin: 4px 0 0; }
   .ln-tr { grid-column: 2; margin: 0; font: 400 14px/1.45 var(--font-ui); color: var(--vid-ink-2); }
-  .ln-tr.ask { justify-self: start; padding: 4px 0; border: 0; background: none; font-weight: 600; cursor: pointer; }
   .tx-empty { display: block !important; font-size: 13px; color: var(--vid-ink-2); }
-  .perr { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 7; width: min(520px, 90%); display: grid; gap: 16px; padding: 22px; background: var(--vid-panel); border: 1px solid var(--vid-edge); border-radius: 12px; }
+  .perr { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 7; width: min(520px, 90%); display: grid; gap: 16px; padding: 22px; background: var(--vid-panel); border: 1px solid var(--vid-edge); border-radius: 10px; }
   /* The cards over the picture (the end card, the shortcuts, Previously on): the first two are
      components of their own (src/lib/player), so these reach inside them. */
   :global(:where(.player) .endov) { position: absolute; inset: 0; z-index: 7; display: grid; place-items: center; background: rgba(0, 0, 0, .6); }
-  :global(:where(.player) .end-card) { position: relative; width: min(540px, 92%); display: grid; gap: 16px; padding: 24px; background: var(--vid-panel); border: 1px solid var(--vid-edge); border-radius: 12px; color: var(--vid-ink); }
+  :global(:where(.player) .end-card) { position: relative; width: min(540px, 92%); display: grid; gap: 16px; padding: 24px; background: var(--vid-panel); border: 1px solid var(--vid-edge); border-radius: 10px; color: var(--vid-ink); }
   :global(:where(.player) .small) { font-size: 13px; color: var(--vid-ink-2); }
   :global(:where(.player) .end-card h3) { font: 600 22px/1.25 var(--font-display); padding-right: 60px; }
   :global(:where(.player) .end-actions) { display: flex; justify-content: flex-end; gap: 10px; }
@@ -2937,34 +2988,34 @@
   .tx-list li:hover .tx-ex { visibility: visible; }
   .tx-ex:hover { color: var(--vid-ink); }
   .ex-body { flex: 1; overflow: auto; padding: 14px 16px; display: grid; align-content: start; gap: 12px; }
-  .ex-line { margin: 0; font: 600 21px/1.55 var(--font-jp); user-select: text; -webkit-user-select: text; cursor: text; }
+  .ex-line { margin: 0; font: 600 22px/1.55 var(--font-jp); user-select: text; -webkit-user-select: text; cursor: text; }
   .ex-line :global(rt) { font-size: .45em; }
-  .ex-tr { margin: 0; font: 500 15.5px/1.5 var(--font-ui); }
+  .ex-tr { margin: 0; font: 500 15px/1.5 var(--font-ui); }
   .ex-notes { margin: 0; display: grid; gap: 4px; border-top: 1px solid var(--vid-edge); padding-top: 12px; }
   .ex-notes dt { font: 600 15px/1.4 var(--font-jp); margin-top: 8px; user-select: text; -webkit-user-select: text; }
-  .ex-notes dd { margin: 0; font: 400 13.5px/1.5 var(--font-ui); color: var(--vid-ink-2); }
+  .ex-notes dd { margin: 0; font: 400 13px/1.5 var(--font-ui); color: var(--vid-ink-2); }
   .ex-notes dd.solo { margin-top: 8px; color: var(--vid-ink); }
-  .ex-wait { margin: 0; font: 500 13.5px/1.5 var(--font-ui); color: var(--vid-ink-2); }
-  .ex-err { margin: 0; font: 500 13.5px/1.5 var(--font-ui); color: #ffb4a8; }
+  .ex-wait { margin: 0; font: 500 13px/1.5 var(--font-ui); color: var(--vid-ink-2); }
+  .ex-err { margin: 0; font: 500 13px/1.5 var(--font-ui); color: #ffb4a8; }
   .ex-foot { padding: 9px 14px; border-top: 1px solid var(--vid-edge); font-size: 11.5px; color: var(--vid-ink-2); }
   .fx-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-content: start; gap: 16px 10px; padding: 14px 12px; overflow: auto; flex: 1; }
   .fx { all: unset; position: relative; cursor: pointer; display: grid; align-content: start; gap: 2px; border-radius: 6px; }
   .fx canvas { display: block; width: 100%; aspect-ratio: 1; margin-bottom: 5px; border-radius: 6px; background: var(--vid); }
   .fx[aria-pressed="true"] canvas { outline: 2px solid var(--vid-ink); outline-offset: 2px; }
   .fx:focus-visible { outline: 2px solid var(--vid-ink); outline-offset: 5px; }
-  .fx b { font: 600 12.5px/1.25 var(--font-ui); }
+  .fx b { font: 600 13px/1.25 var(--font-ui); }
   .fx span { font-size: 11.5px; line-height: 1.25; color: var(--vid-ink-2); }
   .fx .fx-n { position: absolute; top: 6px; right: 6px; min-width: 20px; height: 20px; padding: 0 6px; box-sizing: border-box; display: grid; place-items: center; border-radius: 10px; font: 700 11.5px/1 var(--font-ui); color: var(--vid); background: var(--vid-ink); box-shadow: 0 1px 4px rgba(0, 0, 0, .5); }
   .recapov { z-index: 8; background: rgba(0, 0, 0, .72); }
   .recap-card h3 { padding-right: 0; }
   .recap-text { margin: 0; font: 400 16px/1.6 var(--font-ui); white-space: pre-line; }
-  .recap-text.wait { color: var(--vid-ink-2); font-size: 14.5px; }
+  .recap-text.wait { color: var(--vid-ink-2); font-size: 15px; }
   .recap-card { max-height: 86vh; }
   .recap-body { display: grid; gap: 16px; max-height: 56vh; overflow: auto; padding-right: 4px; }
   .arc { display: grid; gap: 4px; }
   .arc-head { display: flex; align-items: baseline; gap: 10px; }
   .arc-head b { font: 600 15px/1.3 var(--font-ui); }
-  .arc-head span { font-size: 12.5px; color: var(--vid-ink-2); white-space: nowrap; }
+  .arc-head span { font-size: 13px; color: var(--vid-ink-2); white-space: nowrap; }
   .montage { position: absolute; inset: 0; z-index: 9; background: var(--vid); }
   /* The deck showing is on top of the other, and the one going dissolves off over it. */
   .decks { position: absolute; inset: 0; z-index: 0; }
@@ -2974,7 +3025,7 @@
   /* Across the top, in the middle, where the eye is already. */
   .montage-top { position: absolute; top: 0; left: 0; right: 0; padding: 18px 20px 40px; display: grid; gap: 10px; justify-items: center; text-align: center; background: linear-gradient(180deg, rgba(0, 0, 0, .6), transparent); pointer-events: none; }
   .montage-label { font: 600 13px/1.35 var(--font-ui); letter-spacing: .02em; color: var(--vid-ink); text-shadow: 0 1px 3px rgba(0, 0, 0, .9); }
-  .montage-caption { margin: 0; max-width: 60ch; padding: 8px 12px; font: 400 18px/1.4 var(--font-ui); color: var(--vid-ink); background: var(--vid-panel); border: 1px solid var(--vid-edge); border-radius: 8px; }
+  .montage-caption { margin: 0; max-width: 60ch; padding: 8px 12px; font: 400 18px/1.4 var(--font-ui); color: var(--vid-ink); background: var(--vid-panel); border: 1px solid var(--vid-edge); border-radius: 10px; }
   .montage-subs { bottom: 72px; }
   .montage-subs .sub-line { pointer-events: none; }
   .montage-actions { position: absolute; right: 18px; bottom: 18px; z-index: 3; display: flex; gap: 10px; }
@@ -3001,39 +3052,61 @@
   .player:not(.on-pc, .upright) .skip.aside { right: calc(min(380px, 50%) + 20px); }
   .player:not(.on-pc) .tx-ex { display: none; }
   .player:not(.on-pc) .tx-list li { grid-template-columns: 46px 1fr; }
-  /* Held upright: the title, the picture, its bar, the lines and the buttons, one under the other. */
-  .upright { display: flex; flex-direction: column; background: #121212; }
+  /* Held upright: the title, the picture, the lines and the band, one under the other, as in Mimizuku's player.
+     The sizes and the order are the same in both: change them together. */
+  .upright { --vid: var(--bg); --vid-ink: var(--ink); --vid-ink-2: var(--ink-2); --vid-panel: var(--surface); --vid-edge: var(--rule); --vid-hover: var(--sunk); --vid-off: var(--off); --vid-accent: var(--btn); --vid-ok: var(--ok); --vid-warn: var(--warn); --sub-name: var(--name-ink);
+    --pic: calc((100vw - 32px) * 9 / 16); display: flex; flex-direction: column; }
   .upright .ptop, .upright .pic { position: relative; flex: none; opacity: 1; pointer-events: auto; }
-  .player.upright .ptop { order: 1; height: 56px; padding: 6px 8px; background: none; }
-  .upright .ptitle { flex: 1; }
+  .player.upright .ptop { order: 1; gap: 8px; height: 64px; padding: 10px 16px; background: none; }
+  .upright .ptitle { flex: 1; display: block; text-align: center; }
+  .upright .ptitle > * { display: block; overflow: hidden; text-overflow: ellipsis; }
+  .upright .ptitle span { font-size: 12px; line-height: 1.4; }
   .upright .ptop .grow { display: none; }
-  .upright .pic { order: 2; width: 100%; aspect-ratio: 16 / 9; }
+  .lay { font: 700 20px/1 var(--font-jp-title); }
+  .upright .pic { order: 2; width: auto; height: var(--pic); margin: 0 16px; border-radius: 14px; overflow: hidden; background: #000; }
+  .upright .pic video { background: #000; }
+  .corner { position: absolute; z-index: 6; top: calc(64px + var(--pic) - 48px); right: 20px; background: rgba(0, 0, 0, .5); color: #fff; }
   .upright .pctl { display: contents; }
-  .upright .seekrow { order: 3; flex: none; padding: 6px 18px 2px; }
-  .upright .prow { order: 5; flex: none; justify-content: space-between; gap: 2px; margin: 0; padding: 8px 14px 18px; border-top: 1px solid var(--vid-edge); }
-  .upright .prow .grow { display: none; }
-  .upright .prow .play { order: 0; width: 56px; height: 56px; margin: 0; }
-  .upright .prow .pbtn:not(.play) { width: 40px; }
-  .upright .pill { margin: 0; padding: 0 12px; }
+  /* One band at the foot of the screen: the position, and under it the controls. */
+  .upright .seekrow { order: 5; flex: none; display: flex; align-items: center; gap: 12px; padding: 6px 20px 0; background: var(--vid-accent); color: var(--btn-ink); }
+  .upright .seek { flex: 1; }
+  .upright .ptime { min-width: 36px; font-size: 12px; color: inherit; }
+  .upright .track { background: color-mix(in srgb, var(--btn-ink) 32%, transparent); }
+  .upright .track i, .upright .knob { background: var(--btn-ink); }
+  .deck { order: 6; flex: none; background: var(--vid-accent); color: var(--btn-ink); padding: 0 20px calc(10px + var(--bar-bottom, 0px)); display: grid; grid-template-columns: 1fr 1fr 72px 1fr 1fr; align-items: center; }
+  .deck button { all: unset; display: grid; justify-items: center; gap: 4px; padding: 6px 0; border-radius: 10px; font: 600 11.5px/1.2 var(--font-ui); white-space: nowrap; cursor: pointer; transition: transform .18s var(--ease); -webkit-tap-highlight-color: transparent; }
+  .deck button:active { transform: scale(.94); background: color-mix(in srgb, var(--btn-ink) 14%, transparent); }
+  .deck button:focus-visible { outline: 2px solid var(--btn-ink); outline-offset: -4px; }
+  .deck :global(svg) { width: 24px; height: 24px; }
+  .deck .go, .deck .go:active { place-items: center; justify-self: center; width: 54px; height: 54px; padding: 0; border-radius: 50%; background: var(--bg); color: var(--vid-accent); }
+  .deck .go :global(svg) { width: 30px; height: 30px; }
   .upright .lines { order: 4; position: static; flex: 1; min-height: 0; width: auto; border: 0; border-radius: 0; background: none; z-index: 29; }
-  .upright .tx-list { position: relative; padding: 6px 10px; }
-  .upright .tx-list li { align-items: baseline; gap: 10px; padding: 11px 10px; border-radius: 14px; }
+  .upright .tx-list { position: relative; padding: 4vh 22px 30vh; }
+  .upright .tx-list li { position: relative; display: block; margin: 0 0 6px; padding: 12px 12px 12px 14px; border-radius: 10px; transition: color .25s, background .25s; }
   .upright .tx-list li:hover { background: none; }
-  .upright .tx-list li.cur { background: #4a2a17; }
-  .upright .ln { font-size: 19px; line-height: 1.5; }
+  .upright .tx-list li.cur { background: var(--tint-bg); color: var(--tint-ink); }
+  .upright .tt { display: block; margin-bottom: 9px; font-size: 11.5px; line-height: 1; }
+  .upright .cur .tt, .upright .cur .ln, .upright .cur .ln-tr { color: inherit; }
+  .upright .ln { font-size: 22px; line-height: 1.7; color: var(--ink-2); }
   .upright .cur .ln { font-weight: 700; }
-  .upright .ln-tr { margin-top: -6px; font-size: 15px; }
-  .upright .cur .ln-tr { color: var(--vid-ink); }
+  .upright .ln-tr { margin-top: 6px; font-size: 15px; line-height: 1.5; }
+  .tr-btn { all: unset; display: grid; place-items: center; flex: none; width: 44px; height: 44px; color: var(--vid-ink-2); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .tr-btn.on { color: var(--accent); }
+  .tr-btn :global(svg) { width: 21px; height: 21px; }
+  li .tr-btn { position: absolute; top: -2px; right: 0; }
+  li .tr-btn :global(svg) { width: 18px; height: 18px; }
+  .cur .tr-btn:not(.on) { color: inherit; }
+  /* Written from top to bottom, and read from the right: one column per line, with its time at the head. */
+  .upright.player .vertical .tx-list { writing-mode: vertical-rl; overflow-x: auto; overflow-y: hidden; padding: 12px 0 4px; padding-block: 24vw 60vw; scrollbar-width: none; }
+  .vertical .tx-list li { display: flex; gap: 10px; height: fit-content; margin: 0; padding: 10px 7px 14px; border-radius: 10px; box-sizing: border-box; letter-spacing: .04em; }
+  .vertical .tt { writing-mode: horizontal-tb; flex: none; min-width: 32px; margin: 0; text-align: center; font-size: 11.5px; line-height: 1.2; letter-spacing: 0; }
+  .vertical .ln { flex: 0 1 auto; min-height: 0; line-height: 1.75; line-break: strict; }
+  .vertical .foot { flex: none; display: flex; align-items: center; height: 56px; padding: 0 16px 0 8px; }
+  .foot p { flex: 1; max-height: 54px; margin: 0 0 0 8px; overflow-y: auto; font: 400 13px/18px var(--font-ui); color: var(--vid-ink-2); user-select: text; -webkit-user-select: text; }
   /* The other panels come up over the lines, under the picture. */
-  .upright .side:not(.lines) { top: calc(56px + 56.25vw); left: 0; right: 0; bottom: 0; width: auto; border: 0; border-radius: 18px 18px 0 0; z-index: 30; }
+  .upright .side:not(.lines) { top: calc(64px + var(--pic) + 10px); left: 0; right: 0; bottom: 0; width: auto; padding-bottom: var(--bar-bottom, 0px); border: 0; border-radius: 18px 18px 0 0; z-index: 30; }
   .upright .subs { display: none; }
-  @media (max-width: 400px) {
-    .upright .prow { gap: 0; padding-left: 8px; padding-right: 8px; }
-    .upright .prow .pbtn:not(.play) { width: 36px; }
-    .upright .prow .play { width: 50px; height: 50px; }
-    .upright .pill { padding: 0 10px; gap: 6px; font-size: 13px; }
-  }
-  .upright .skip { top: calc(56.25vw + 4px); bottom: auto; right: 12px; }
+  .upright .skip { top: calc(64px + var(--pic) - 46px); bottom: auto; left: 24px; right: auto; }
   .upright .paused-note { display: none; }
   :global(.player.upright .end-actions) { flex-wrap: wrap; }
   /* The small player: the picture and its subtitles, sized to the window, with the controls only while

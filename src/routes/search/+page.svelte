@@ -210,7 +210,7 @@
   .find { display: flex; align-items: center; gap: 10px; max-width: 620px; height: 48px; margin-bottom: 16px; padding: 0 16px; border-radius: 24px; background: var(--surface); color: var(--ink-3); }
   .find:focus-within { outline: 2px solid var(--accent); }
   .find :global(svg) { flex: none; width: 20px; height: 20px; }
-  .find input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; font: 16px/1 var(--font-ui); color: var(--ink); }
+  .find input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none; font: 16px/1 var(--font-ui); color: var(--ink); }
   .links { display: grid; max-width: 620px; }
   .links a { display: flex; align-items: center; gap: 14px; min-height: 56px; border-bottom: 1px solid var(--rule); font-weight: 600; text-decoration: none; }
   .links a:hover { color: var(--accent); }
@@ -235,7 +235,7 @@
   .lg-title { font: 700 15px/1.3 var(--font-ui); color: inherit; text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .lg-title:hover { text-decoration: underline; }
   .lrows { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 2px 16px; }
-  .lrow { all: unset; box-sizing: border-box; display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 14px; align-items: center; min-width: 0; padding: 8px; border-radius: 8px; cursor: pointer; }
+  .lrow { all: unset; box-sizing: border-box; display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 14px; align-items: center; min-width: 0; padding: 8px; border-radius: 10px; cursor: pointer; }
   .lrow:hover { background: var(--sunk); }
   .lrow:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   .lthumb { position: relative; display: block; aspect-ratio: 16 / 9; border-radius: 4px; overflow: hidden; background: var(--sunk); }
@@ -244,11 +244,11 @@
   .lplay { position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; display: grid; place-items: center; background: rgba(0, 0, 0, .62); color: #fff; opacity: 0; transition: opacity .15s; }
   .lplay :global(svg) { width: 14px; height: 14px; margin-left: 2px; }
   .lrow:hover .lplay, .lrow:focus-visible .lplay { opacity: 1; }
-  .ltime { position: absolute; right: 4px; bottom: 4px; padding: 2px 4px; border-radius: 3px; background: rgba(0, 0, 0, .66); color: #f2f2f0; font: 500 11px/1 var(--font-mono); font-variant-numeric: tabular-nums; }
+  .ltime { position: absolute; right: 4px; bottom: 4px; padding: 2px 4px; border-radius: 3px; background: rgba(0, 0, 0, .66); color: #f2f2f0; font: 500 11.5px/1 var(--font-mono); font-variant-numeric: tabular-nums; }
   .lbody { display: grid; gap: 3px; min-width: 0; }
-  .lq { font: 500 15.5px/1.45 var(--font-jp); display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .lq { font: 500 15px/1.45 var(--font-jp); display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .lq mark { font-weight: 700; color: inherit; background: linear-gradient(transparent 58%, var(--mark-soft) 58%); }
-  .lmeta { font-size: 12.5px; color: var(--ink-3); }
+  .lmeta { font-size: 13px; color: var(--ink-3); }
   .more { margin: 6px 0 0 8px; }
-  .lnote { font-size: 12.5px; color: var(--ink-3); }
+  .lnote { font-size: 13px; color: var(--ink-3); }
 </style>

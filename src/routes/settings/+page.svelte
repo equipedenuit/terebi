@@ -727,6 +727,7 @@
     <section class="group">
       <h3>Playback</h3>
       <div class="card">
+        {@render toggle("player.vertical", true, "Vertical lines", "Japanese is written from top to bottom when the phone is held upright.")}
         {@render toggle("player.sideButtons", true, "Side buttons", "Shown in full screen while the controls are hidden.")}
         {@render episodes()}
       </div>
@@ -1378,12 +1379,12 @@
   .cols { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 24px 40px; max-width: 1180px; margin: 0 auto; }
   /* The list of pages stays put while a page scrolls beside it. */
   .side { flex: 1 1 220px; max-width: 260px; display: grid; gap: 14px; justify-items: start; position: sticky; top: 0; }
-  .find { display: flex; align-items: center; gap: 9px; width: 100%; height: 44px; box-sizing: border-box; padding: 0 14px; border-radius: 22px; background: var(--surface); color: var(--ink-3); }
+  .find { display: flex; align-items: center; gap: 9px; width: 100%; height: 48px; box-sizing: border-box; padding: 0 16px; border-radius: 24px; background: var(--surface); color: var(--ink-3); }
   .find:focus-within { outline: 2px solid var(--accent); }
   .find :global(svg) { width: 16px; height: 16px; flex: none; }
   .find input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: 14px/1 var(--font-ui); color: var(--ink); }
   .pages { display: grid; gap: 2px; width: 100%; }
-  .pages a { display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 5px 12px; box-sizing: border-box; border-radius: 9px; font: 500 14.5px/1.25 var(--font-ui); color: var(--ink-2); text-decoration: none; }
+  .pages a { display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 5px 12px; box-sizing: border-box; border-radius: 10px; font: 500 15px/1.25 var(--font-ui); color: var(--ink-2); text-decoration: none; }
   .pages a:hover { background: var(--surface); color: var(--ink); }
   .pages a[aria-current="page"] { background: var(--tint-bg); color: var(--tint-ink); font-weight: 600; }
   .pages small { display: block; font-size: 12px; font-weight: 400; color: var(--ink-3); }
@@ -1416,25 +1417,26 @@
   .what small.good { color: var(--ok); }
   .what small.wrong { color: var(--bad); }
   .name { flex: 0 0 210px; }
-  .detail { flex: 1 1 260px; min-width: 0; font-size: 13.5px; color: var(--ink-2); }
+  .detail { flex: 1 1 260px; min-width: 0; font-size: 13px; color: var(--ink-2); }
   .go { display: grid; color: var(--ink-3); transform: scaleX(-1); }
   .go :global(svg) { width: 16px; height: 16px; }
   .ctl { flex: 0 1 300px; min-width: 0; box-sizing: border-box; }
-  @media (max-width: 599px) { select.input.ctl { width: 100%; max-width: none; } }
+  /* On the phone, a list of choices stays at the end of its row, as in Mimizuku. */
+  @media (max-width: 599px) { .row:has(> select.ctl) { flex-wrap: nowrap; } .row:has(> select.ctl) > .what { flex: 1 1 0; } .row > select.input.ctl { flex: 0 1 52%; } }
   label.row:has(> input[type="checkbox"]) { cursor: pointer; flex-wrap: nowrap; }
   .types { display: grid; gap: 8px; }
   .inline { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   .inline .grow { min-width: 180px; }
   .beacon { margin-top: 8px; max-width: 520px; }
   .actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-  .muted { color: var(--ink-3); font-size: 12.5px; }
+  .muted { color: var(--ink-3); font-size: 13px; }
   .path { overflow-wrap: anywhere; }
   .dot { width: 8px; height: 8px; box-sizing: border-box; border-radius: 50%; background: var(--rule-2); flex: none; }
   .dot.ok { background: var(--ok-dot); }
   .dot.warn { background: var(--warn-dot); }
   .dot.bad { background: var(--bad-dot); }
   .dot.off { background: none; border: 1px solid var(--ink-3); }
-  .moved { font-size: 13.5px; }
+  .moved { font-size: 13px; }
   .moved-list { display: grid; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
   .moved-list li { list-style: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 8px 2px; border-bottom: 1px solid var(--rule); }
   .moved-list .right { justify-self: end; font-variant-numeric: tabular-nums; }

@@ -5,7 +5,7 @@
   import "@fontsource/ibm-plex-mono/500.css";
   import "../app.css";
   import { onMount, tick, type Snippet } from "svelte";
-  import { afterNavigate, goto } from "$app/navigation";
+  import { afterNavigate, goto, onNavigate } from "$app/navigation";
   import { page } from "$app/state";
   import Nav from "$lib/Nav.svelte";
   import TitleBar from "$lib/TitleBar.svelte";
@@ -28,6 +28,22 @@
     if (page.url.pathname === "/search") document.querySelector<HTMLInputElement>("#search")?.select();
     else goto("/search");
   }
+
+  // The screen is held still until the next page and its cover are there, for 200 ms at most.
+  onNavigate((nav) => {
+    const player = [nav.from, nav.to].some((p) => ["/watch", "/second", "/setup"].includes(p?.url.pathname ?? ""));
+    if (player || !document.startViewTransition || document.hidden || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    return new Promise((go) => {
+      const t = document.startViewTransition(async () => {
+        const until = Date.now() + 200;
+        go();
+        await Promise.race([nav.complete, new Promise((r) => setTimeout(r, 200))]);
+        while (Date.now() < until && !document.querySelector(".page .cv")) await new Promise((r) => setTimeout(r, 10));
+      });
+      t.ready.catch(() => {});
+      t.finished.catch(() => {});
+    });
+  });
 
   // With a controller, a new page starts with the ring on it.
   afterNavigate(() => {

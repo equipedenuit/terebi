@@ -118,22 +118,21 @@
 <style>
   .filter { position: relative; }
   .set { background: var(--tint-bg); color: var(--tint-ink); }
-  .panel { position: absolute; z-index: 20; top: calc(100% + 8px); right: 0; width: 572px; max-width: calc(100vw - 32px); background: var(--surface); border-radius: var(--card); box-shadow: var(--shadow-lg); font: 400 14.5px/1.3 var(--font-ui); color: var(--ink); }
+  .panel { position: absolute; z-index: 20; top: calc(100% + 8px); right: 0; width: 572px; max-width: calc(100vw - 32px); background: var(--sheet); --surface: var(--on-sheet); border-radius: var(--card); box-shadow: var(--shadow-lg); font: 400 15px/1.3 var(--font-ui); color: var(--ink); }
   .cols { display: grid; grid-template-columns: 240px minmax(0, 1fr); }
   .sort { padding: 16px; border-right: 1px solid var(--rule); }
   .filters { display: grid; gap: 16px; align-content: start; padding: 16px; }
   .group { display: grid; justify-items: start; align-content: start; }
-  .label { margin-bottom: 6px; font: 600 13px/1.2 var(--font-ui); color: var(--ink-3); }
-  .opt { justify-self: stretch; display: flex; align-items: center; gap: 10px; min-height: 36px; margin: 0 -8px; padding: 0 8px; border-radius: 8px; cursor: pointer; }
-  .opt:hover { background: var(--sunk); }
+  .label { margin-bottom: 6px; font: 600 13px/1.2 var(--font-ui); color: var(--ink-2); }
+  .opt { justify-self: stretch; display: flex; align-items: center; gap: 10px; min-height: 36px; margin: 0 -8px; padding: 0 8px; border-radius: 10px; cursor: pointer; }
+  .opt:hover { background: var(--surface); }
   .opt input { width: 18px; height: 18px; margin: 0; flex: none; accent-color: var(--accent); }
   .opt small { margin-left: auto; font-size: 12px; color: var(--ink-3); }
-  .order { justify-self: stretch; display: flex; margin-top: 12px; }
-  .order button { flex: 1; white-space: nowrap; }
+  .order { margin-top: 12px; }
   .foot { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 16px; border-top: 1px solid var(--rule); font-size: 13px; color: var(--ink-2); }
   /* On a phone it comes up from the bottom, the order above the filters. */
   @media (max-width: 660px) {
-    .panel { position: fixed; z-index: 60; top: auto; left: 0; right: 0; bottom: var(--bar); width: auto; max-width: none; max-height: 76vh; overflow-y: auto; border-radius: 18px 18px 0 0; }
+    .panel { position: fixed; z-index: 60; top: auto; left: 0; right: 0; bottom: var(--bar); width: auto; max-width: none; max-height: 76vh; overflow-y: auto; border-radius: 18px 18px 0 0; box-shadow: 0 0 0 100vmax var(--scrim); }
     .cols { grid-template-columns: minmax(0, 1fr); }
     .sort { border-right: 0; border-bottom: 1px solid var(--rule); }
   }

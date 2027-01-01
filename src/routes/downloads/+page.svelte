@@ -286,8 +286,8 @@
   {:else}
   <section aria-label="Find a release">
     <form class="find" onsubmit={(e) => { e.preventDefault(); search(); }}>
-      <input class="input grow" type="search" bind:value={q} placeholder="Title or release name" aria-label="Search for a release" />
-      <button type="submit" class="btn" disabled={searching || !q.trim()}>{searching && pageNo === 1 ? "Searching…" : "Search"}</button>
+      {#if searching && pageNo === 1}<span class="spin"></span>{:else}<Icon name="search" />{/if}
+      <input type="search" enterkeyhint="search" bind:value={q} placeholder="Title or release name" aria-label="Search for a release" />
     </form>
     <div class="filters">
       <select class="input" bind:value={category} onchange={() => search()} aria-label="Category">
@@ -366,15 +366,18 @@
   small { font-size: 13px; color: var(--ink-3); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
   .into { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; font-weight: 600; }
   section { display: grid; gap: 12px; }
-  .find { display: flex; gap: 8px; }
-  .find .input, .find .btn { height: var(--tap); }
+  .find { display: flex; align-items: center; gap: 10px; max-width: 620px; height: 48px; padding: 0 16px; border-radius: 24px; background: var(--surface); color: var(--ink-3); }
+  .find:focus-within { outline: 2px solid var(--accent); }
+  .find :global(svg) { flex: none; width: 20px; height: 20px; }
+  .find .spin { width: 16px; height: 16px; margin: 2px; }
+  .find input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; font: 16px/1 var(--font-ui); color: var(--ink); }
   .filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
   .filters .check { align-items: center; min-height: 40px; }
   .filters .check input { margin: 0; }
   ul { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--rule); }
   li { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--rule); }
   .body { flex: 1; min-width: 0; display: grid; gap: 4px; }
-  .name { all: unset; font: 600 14.5px/1.35 var(--font-ui); overflow-wrap: anywhere; cursor: pointer; }
+  .name { all: unset; font: 600 15px/1.35 var(--font-ui); overflow-wrap: anywhere; cursor: pointer; }
   .name:hover { color: var(--accent); }
   .name:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .set { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: var(--card); background: var(--surface); }

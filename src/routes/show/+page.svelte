@@ -5,6 +5,7 @@
   import Icon from "$lib/Icon.svelte";
   import { call, callKept, errorText, kept, pickFile, pickFolder, setWindowTitle, type Anime, type EpisodeRow, type Library, type MissingRips, type Settings, type ShowMove, type ShowView, type TmdbTitle, downloadsOn } from "$lib/api";
   import PageTop from "$lib/PageTop.svelte";
+  import Band from "$lib/Band.svelte";
   import ShowHead from "$lib/ShowHead.svelte";
   import PhoneConnect from "$lib/PhoneConnect.svelte";
   import { bytes, clock, minutes, plural, subsHelp } from "$lib/format";
@@ -158,6 +159,9 @@
     if (coming(nextRow)) return lineOf(nextRow).text || "Waiting";
     return onPhone ? `Download${what}` : `Episode ${next.number} Is Not Ready`;
   });
+  /** How far the next episode is, and what's left of it. */
+  const nextPart = $derived(next?.resume && next.duration > 0 ? next.position / next.duration : null);
+  const leftText = $derived(!next?.duration ? "" : nextPart === null ? minutes(next.duration) : `${minutes(next.duration - next.position)} left`);
   /** On the phone: the episodes it could get, and those it has. */
   const missingHere = $derived((view?.episodes ?? []).filter((e) => e.phone && (e.phone.state === "none" || e.phone.state === "failed")));
   const unwatchedMissing = $derived(missingHere.filter((e) => !e.watched));
@@ -405,6 +409,9 @@
   {#if error && !(onPhone && app.phone && !app.phone.pc)}<p class="err">{error}</p>{/if}
   {#if onPhone && app.phone && !app.phone.pc}<PhoneConnect />{/if}
   {#if card}
+    {#snippet band()}
+      {#if nextRow}<Band text={nextText} sub={leftText} part={nextPart} icon={ready(nextRow) || !onPhone ? "play" : "download"} busy={coming(nextRow)} disabled={coming(nextRow) || (!onPhone && !ready(nextRow))} onclick={() => nextRow && play(nextRow)} />{/if}
+    {/snippet}
     <div class="cols">
       <ShowHead
         cover={card.cover}
@@ -413,16 +420,12 @@
         title={card.title}
         caption={card.coverCaption}
         {about}
+        band={next && nextRow ? band : undefined}
         lines={[
           [card.year, card.movie ? "Movie" : card.anilistEpisodes && card.anilistEpisodes > card.episodes ? `${card.episodes} of ${card.anilistEpisodes} episodes` : plural(card.episodes, "episode")].filter(Boolean).join(", "),
           completion?.finishedAt ? `Finished ${date.format(completion.finishedAt)}${completion.rewatches.length === 1 ? `, rewatched ${date.format(completion.rewatches[0])}` : completion.rewatches.length ? `, rewatched ${completion.rewatches.length} times` : ""}` : "",
         ]}
       >
-        {#if next && nextRow}
-          <button type="button" class="btn big go" disabled={coming(nextRow) || (!onPhone && !ready(nextRow))} onclick={() => nextRow && play(nextRow)}>
-            {#if coming(nextRow)}<span class="spin"></span>{:else}<Icon name={ready(nextRow) || !onPhone ? "play" : "download"} />{/if}<span>{nextText}</span>
-          </button>
-        {/if}
         {#if downloadsOn(settings) && !card.movie && card.anilistEpisodes && card.anilistEpisodes > card.episodes}<a class="btn big quiet" href="/downloads?show={card.id}"><Icon name="download" /><span>Find More Episodes</span></a>{/if}
         {#if !onPhone}<button type="button" class="btn big quiet" onclick={() => card && goto(`/premine?show=${card.id}`)} title="Create Anki cards for the words of this show"><Icon name="card" /><span>Premine</span></button>{/if}
       </ShowHead>
@@ -452,7 +455,7 @@
       <div class="eps">
         {#each episodes as ep (ep.id)}
           {@const l = lineOf(ep)}
-          <div class="ep" class:watched={ep.watched} role="presentation" oncontextmenu={(e) => rowMenu(e, ep)}>
+          <div class="ep" class:watched={ep.watched} class:now={ep.id === next?.episodeId} role="presentation" oncontextmenu={(e) => rowMenu(e, ep)}>
             <button type="button" class="ep-main" onclick={() => play(ep)} title={onPhone ? undefined : ep.file}>
               <span class="ep-n">{card.movie ? "" : ep.number}</span>
               <span class="ep-text">
@@ -605,8 +608,9 @@
   /* Rows off screen aren't laid out or painted until they're scrolled to. */
   .ep { display: flex; align-items: center; border-bottom: 1px solid var(--rule); content-visibility: auto; contain-intrinsic-size: auto 64px; }
   .ep-main { all: unset; flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; min-height: 64px; box-sizing: border-box; padding: 9px 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-  .ep-main:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 8px; }
+  .ep-main:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 10px; }
   .ep-n { flex: none; width: 24px; text-align: center; font-weight: 600; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+  .ep.now .ep-text b, .ep.now .ep-n { color: var(--accent); }
   .ep-n:empty { display: none; }
   .ep-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
   .ep-text b { font-weight: 700; }
@@ -639,7 +643,7 @@
   .result.plain { grid-template-columns: minmax(0, 1fr); padding: 9px 8px; }
   .result img, .result .noimg { width: 46px; aspect-ratio: 135 / 190; object-fit: cover; border-radius: 2px; background: var(--sunk); display: block; }
   .r-body { display: grid; gap: 2px; min-width: 0; }
-  .r-jp { font: 800 15px/1.25 var(--font-jp-title); }
+  .r-jp { font: 700 15px/1.25 var(--font-jp-title); }
   .r-en { font-size: 13px; }
   .r-meta { font-size: 12px; color: var(--ink-3); }
   .r-source { padding: 12px 6px 4px; font-size: 12px; font-weight: 600; color: var(--ink-3); }

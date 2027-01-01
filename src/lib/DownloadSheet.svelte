@@ -189,20 +189,19 @@
 </div>
 
 <style>
-  .sheet .input, .sheet .btn.quiet { background-color: var(--sunk); }
   .busy { display: flex; align-items: center; gap: 12px; padding: 20px 4px; color: var(--ink-2); overflow-wrap: anywhere; }
-  .kicker { font-size: 12.5px; color: var(--ink-3); }
+  .kicker { font-size: 13px; color: var(--ink-3); }
   .head-text { display: grid; gap: 4px; min-width: 0; }
-  .head-text h3 { font: 700 21px/1.25 var(--font-ui); margin: 2px 0; overflow-wrap: anywhere; }
-  .head-text p { font-size: 13.5px; color: var(--ink-2); }
+  .head-text h3 { font: 700 22px/1.25 var(--font-ui); margin: 2px 0; overflow-wrap: anywhere; }
+  .head-text p { font-size: 13px; color: var(--ink-2); }
   .folder { font-size: 12px; color: var(--ink-3) !important; overflow-wrap: anywhere; }
   .sheet-head { display: grid; grid-template-columns: 86px minmax(0, 1fr) auto; gap: 18px; align-items: center; }
-  .poster { width: 86px; aspect-ratio: 135 / 190; object-fit: cover; border-radius: 8px; background: var(--sunk); }
+  .poster { width: 86px; aspect-ratio: 135 / 190; object-fit: cover; border-radius: 10px; background: var(--sunk); }
   .poster.none { display: block; }
   .where { display: grid; gap: 12px; padding: 12px 0; border-block: 1px solid var(--rule); font-size: 13px; color: var(--ink-2); }
   .where .row { display: grid; gap: 4px; }
   .where select { max-width: 320px; }
-  .where .mono { font-size: 12.5px; color: var(--ink); overflow-wrap: anywhere; }
+  .where .mono { font-size: 13px; color: var(--ink); overflow-wrap: anywhere; }
   .searchrow { display: flex; gap: 8px; margin-top: 6px; }
   .results { display: grid; gap: 4px; max-height: 420px; overflow: auto; }
   .result { all: unset; display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 12px; align-items: center; padding: 6px; border-radius: 6px; cursor: pointer; }
@@ -210,7 +209,7 @@
   .result:focus-visible { outline: 2px solid var(--accent); }
   .result img, .result .noimg { width: 46px; aspect-ratio: 135 / 190; object-fit: cover; border-radius: 2px; background: var(--sunk); display: block; }
   .r-body { display: grid; gap: 2px; min-width: 0; }
-  .r-jp { font: 700 14.5px/1.3 var(--font-ui); }
+  .r-jp { font: 700 15px/1.3 var(--font-ui); }
   .r-en { font-size: 13px; }
   .r-meta { font-size: 12px; color: var(--ink-3); }
   @media (max-width: 599px) {

@@ -145,7 +145,7 @@
   /** The rows whose list AniList has more of: its charts and genres. */
   const charted = (key: string) => ["series", "movies", "season", "finished", "short", "gems", "top"].includes(key) || key.startsWith("genre:");
 
-  /** Lists a row in full: every pick for Suggested for you, else AniList's whole list, its first page. */
+  /** Lists a row in full: every pick for Suggestions, else AniList's whole list, its first page. */
   function showAll(row: PickRowView) {
     rowsAt = box?.scrollTop ?? 0;
     if (row.key === "suggested") all = true;
@@ -396,13 +396,13 @@
   .hero::after { content: ""; position: absolute; inset: -1px; background: linear-gradient(90deg, var(--bg) 6%, color-mix(in srgb, var(--bg) 72%, transparent) 36%, transparent 68%), linear-gradient(0deg, var(--bg) 0%, transparent 40%); }
   .hero-text { position: relative; z-index: 1; display: grid; gap: 6px; width: min(560px, 100%); box-sizing: border-box; padding: 0 28px 26px; }
   @media (max-width: 599px) {
-    .hero { height: 400px; border-radius: 16px; }
+    .hero { height: 400px; border-radius: 18px; }
     .hero-img { height: 56%; }
     .hero::after { background: linear-gradient(0deg, var(--bg) 46%, transparent 72%); }
     .hero-text { padding: 0; }
   }
   .hero-why { font: 600 13px/1.3 var(--font-ui); color: var(--ink-2); }
-  .hero-text h3 { font: 700 clamp(24px, 4vw, 38px)/1.15 var(--font-ui); letter-spacing: -.01em; text-wrap: balance; }
+  .hero-text h3 { font: 700 clamp(22px, 4vw, 38px)/1.15 var(--font-ui); letter-spacing: -.01em; text-wrap: balance; }
   .hero-en { font-size: 14px; color: var(--ink-2); }
   .hero-about { margin-top: 6px; font-size: 14px; line-height: 1.5; color: var(--ink-2); display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
   .hero-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
@@ -413,17 +413,17 @@
   .pick :global(.cv) { transition: filter .15s; }
   .pick:hover :global(.cv) { filter: brightness(1.08); }
   .pick:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
-  .p-title { font: 700 14.5px/1.3 var(--font-ui); margin-top: 9px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .p-meta { font: 500 12.5px/1.3 var(--font-ui); }
+  .p-title { font: 700 15px/1.3 var(--font-ui); margin-top: 9px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .p-meta { font: 500 13px/1.3 var(--font-ui); }
   .p-why { font-size: 12px; line-height: 1.35; color: var(--ink-2); display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .p-why.have { color: var(--ok); }
   .more { margin-top: 28px; }
   .sheet:focus { outline: none; }
-  .ask { font-size: 13.5px; color: var(--ink-2); }
+  .ask { font-size: 13px; color: var(--ink-2); }
   .left-out { margin-top: 34px; max-width: 640px; }
   .left-out summary { cursor: pointer; font: 600 14px/1.3 var(--font-ui); color: var(--ink-2); }
   .left-out summary span { margin-left: 4px; font-weight: 500; color: var(--ink-3); }
-  .left-out ul { list-style: none; padding: 0; margin-top: 10px; font-size: 13.5px; }
+  .left-out ul { list-style: none; padding: 0; margin-top: 10px; font-size: 13px; }
   .left-out li { display: flex; align-items: center; gap: 14px; padding: 6px 0; border-top: 1px solid var(--rule); }
   .lo-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .lo-said { flex: none; color: var(--ink-2); }
@@ -434,12 +434,11 @@
   .pk-text .pk-meta { font-size: 13px; }
   .pk-text .pk-about { margin-top: 10px; line-height: 1.5; max-width: 62ch; white-space: pre-line; }
   .pk-from { display: grid; gap: 6px; }
-  .pk-from h4 { font: 600 12.5px/1.2 var(--font-ui); color: var(--ink-2); }
-  .pk-from ul { list-style: none; padding: 0; font-size: 13.5px; line-height: 1.4; }
-  .pk-more { font-size: 13.5px; color: var(--ink-2); }
+  .pk-from h4 { font: 600 13px/1.2 var(--font-ui); color: var(--ink-2); }
+  .pk-from ul { list-style: none; padding: 0; font-size: 13px; line-height: 1.4; }
+  .pk-more { font-size: 13px; color: var(--ink-2); }
   .pk-from li { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 7px 0; border-top: 1px solid var(--rule); }
   .pk-from li span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pk-from li span:last-child { flex: none; color: var(--ink-2); font-variant-numeric: tabular-nums; }
-  .sheet .btn.quiet { background: var(--sunk); }
   @media (max-width: 599px) { .pk-head { grid-template-columns: 96px minmax(0, 1fr); gap: 14px; } .sheet-foot .grow { display: none; } .sheet-foot .btn { flex: 1 1 40%; } }
 </style>

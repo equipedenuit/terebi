@@ -27,6 +27,11 @@ Terebi is a fork of [Telly](https://github.com/bee-san/telly) by bee-san, which 
 
 ### Understand
 
+<p align="center">
+  <img src="docs/screenshots/reading.jpg" alt="The player on a phone held upright, with the lines written vertically" width="300">
+  <img src="docs/screenshots/dict.jpg" alt="The dictionary, opened from a word of the line" width="300">
+</p>
+
 <p align="center"><img src="docs/screenshots/player.jpg" alt="The player on a phone, with buttons on both sides of the picture" width="100%"></p>
 
 <p align="center"><img src="docs/screenshots/explain.jpg" alt="The explanation of a line, with its translation and vocabulary" width="100%"></p>
@@ -44,7 +49,7 @@ Terebi is a fork of [Telly](https://github.com/bee-san/telly) by bee-san, which 
 ### On your phone
 
 - **Episodes to go.** Choose an episode, and your computer sends it to your phone. The next ones follow on their own.
-- **Sideways or upright.** Hold the phone sideways for the full picture, or upright to read the lines under it.
+- **Sideways or upright.** Hold the phone sideways for the full picture, or upright to read the lines under it. The lines are written vertically, as in a Japanese book, or horizontally.
 
 ## Requirements
 
@@ -155,5 +160,7 @@ Keep in mind:
 ## Credits and license
 
 Terebi is licensed under **GPL-3.0-or-later**, like [Telly](https://github.com/bee-san/telly) by bee-san, on which it is based. It is built on [Hachidori](https://github.com/bee-san/hachidori), [Jimaku](https://jimaku.cc), [librqbit](https://github.com/ikatson/rqbit), [AniList](https://anilist.co), [Anime4K](https://github.com/bloc97/Anime4K), [michadame](https://github.com/Morgawr/michadame), [FireRedVAD](https://github.com/FireRedTeam/FireRedVAD), [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), and [Claude Code](https://claude.com/claude-code).
+
+The design follows [Obi](https://github.com/equipedenuit/obi), shared with Mimizuku, Hitaru, and Fukidashi. The fonts are [Instrument Sans](https://github.com/Instrument/instrument-sans) and [Shippori Mincho](https://github.com/fontdasu/ShipporiMincho), both under the SIL Open Font License.
 
 The app icon is the [ブラウン管テレビ illustration](https://www.irasutoya.com/2013/01/blog-post_9868.html) by いらすとや (Irasutoya), used under [its terms of use](https://www.irasutoya.com/p/terms.html). The anime pictured in the screenshots belong to their respective owners.

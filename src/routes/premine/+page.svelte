@@ -195,24 +195,24 @@
   .pm-for { margin-bottom: 14px; font: 700 17px/1.3 var(--font-ui); }
   .pm-step { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--ink-2); margin: 6px 0 8px; }
   .pm-bar { width: 240px; margin-bottom: 18px; }
-  .pm-sum { font-size: 14.5px; margin: 4px 0 6px; }
+  .pm-sum { font-size: 15px; margin: 4px 0 6px; }
   .pm-sum b { font-variant-numeric: tabular-nums; }
   .pm-note { font-size: 13px; color: var(--ink-2); margin: 4px 0 10px; }
   .pm-skipped { font-size: 13px; color: var(--ink-2); margin: 6px 0 10px; }
   .pm-skipped ul { margin: 4px 0 0; padding-left: 20px; }
   .pm-bar-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 12px 0; margin-top: 10px; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
   .pm-deck { font-size: 13px; color: var(--ink-2); }
-  .pm-target { display: flex; align-items: center; gap: 6px; font-size: 13.5px; }
+  .pm-target { display: flex; align-items: center; gap: 6px; font-size: 13px; }
   .pm-target input { width: 72px; font-variant-numeric: tabular-nums; }
   .pm-row { display: grid; grid-template-columns: 180px 60px 84px minmax(0, 1fr); gap: 12px; align-items: center; padding: 8px 4px; border-bottom: 1px solid var(--rule); font-size: 13px; }
   .pm-row.head { font: 600 12px/1 var(--font-ui); color: var(--ink-3); padding: 10px 4px; }
   .pm-word { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
   .pm-word b { font: 700 18px/1.25 var(--font-jp); }
-  .pm-word span { font: 500 12.5px/1 var(--font-jp); color: var(--ink-2); }
+  .pm-word span { font: 500 13px/1 var(--font-jp); color: var(--ink-2); }
   .num { text-align: right; font-variant-numeric: tabular-nums; color: var(--ink-2); }
-  .rank { font-family: var(--font-mono); font-size: 12.5px; color: var(--ink-3); }
+  .rank { font-family: var(--font-mono); font-size: 13px; color: var(--ink-3); }
   .pm-line { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
-  .pm-line q { font: 500 14.5px/1.45 var(--font-jp); quotes: "「" "」"; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .pm-line q { font: 500 15px/1.45 var(--font-jp); quotes: "「" "」"; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   .pm-line mark { font-weight: 700; color: inherit; background: linear-gradient(transparent 58%, var(--mark-soft) 58%); }
   .pm-line small { font-size: 12px; color: var(--ink-3); white-space: nowrap; }
   @media (max-width: 760px) { .pm-row { grid-template-columns: minmax(0, 1fr) 50px; } .pm-row .rank, .pm-row.head span:nth-child(3), .pm-row.head span:nth-child(4) { display: none; } .pm-line { grid-column: 1 / -1; } }

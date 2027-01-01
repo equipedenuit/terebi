@@ -408,15 +408,14 @@
 </div>
 
 <style>
-  .sheet .input, .sheet .btn.quiet { background-color: var(--sunk); }
   .busy { display: flex; align-items: center; gap: 12px; padding: 20px 4px; color: var(--ink-2); }
-  .kicker { font-size: 12.5px; color: var(--ink-3); }
+  .kicker { font-size: 13px; color: var(--ink-3); }
   .head-text { display: grid; gap: 4px; min-width: 0; }
-  .head-text h3 { font: 700 21px/1.25 var(--font-ui); margin: 2px 0; }
-  .head-text p { font-size: 13.5px; color: var(--ink-2); }
+  .head-text h3 { font: 700 22px/1.25 var(--font-ui); margin: 2px 0; }
+  .head-text p { font-size: 13px; color: var(--ink-2); }
   .folder { font-size: 12px; color: var(--ink-3) !important; overflow-wrap: anywhere; }
   .sheet-head { display: grid; grid-template-columns: 86px minmax(0, 1fr) auto; gap: 18px; align-items: center; }
-  .poster { width: 86px; aspect-ratio: 135 / 190; object-fit: cover; border-radius: 8px; background: var(--sunk); }
+  .poster { width: 86px; aspect-ratio: 135 / 190; object-fit: cover; border-radius: 10px; background: var(--sunk); }
   .poster.none { display: block; }
   .parts { border-top: 1px solid var(--rule); max-height: 420px; overflow: auto; }
   .part { display: grid; grid-template-columns: 18px minmax(0, 5fr) minmax(0, 6fr) auto; gap: 12px; align-items: center; padding: 9px 4px; border-bottom: 1px solid var(--rule); font-size: 13px; }
@@ -426,7 +425,7 @@
   .p-from .mono { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .part small { font-size: 12px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .part small.warn { color: var(--warn); white-space: normal; }
-  .p-jp { font: 800 14.5px/1.3 var(--font-jp-title); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .p-jp { font: 700 15px/1.3 var(--font-jp-title); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .map-top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 13px; color: var(--ink-2); }
   .map-top b { color: var(--ink); font-weight: 600; }
   .start { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
@@ -451,7 +450,7 @@
   .result:hover, .result.on { background: var(--sunk); }
   .result img, .result .noimg { width: 46px; aspect-ratio: 135 / 190; object-fit: cover; border-radius: 2px; background: var(--sunk); display: block; }
   .r-body { display: grid; gap: 2px; min-width: 0; }
-  .r-jp { font: 700 14.5px/1.3 var(--font-ui); }
+  .r-jp { font: 700 15px/1.3 var(--font-ui); }
   .r-en { font-size: 13px; }
   .r-meta { font-size: 12px; color: var(--ink-3); }
 </style>

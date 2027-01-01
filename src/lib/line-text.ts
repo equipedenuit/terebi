@@ -29,7 +29,8 @@ export function textAt(el: HTMLElement, x: number, y: number): { text: string; o
     r.setStart(hit[0], caret.startOffset - 1);
     r.setEnd(hit[0], caret.startOffset);
     const box = r.getBoundingClientRect();
-    if (x >= box.left && x <= box.right) offset -= 1;
+    const down = getComputedStyle(el).writingMode.startsWith("vertical");
+    if (down ? y >= box.top && y <= box.bottom : x >= box.left && x <= box.right) offset -= 1;
   }
   return offset < text.length ? { text, offset, nodes } : null;
 }

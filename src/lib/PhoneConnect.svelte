@@ -27,8 +27,8 @@
 </section>
 
 <style>
-  .connect { display: grid; gap: 14px; max-width: 520px; padding: 22px 18px; border-radius: 16px; background: var(--surface); }
-  h2 { font: 700 19px/1.25 var(--font-ui); }
+  .connect { display: grid; gap: 14px; max-width: 520px; padding: 22px 18px; border-radius: 18px; background: var(--surface); }
+  h2 { font: 700 20px/1.25 var(--font-ui); }
   p { color: var(--ink-2); overflow-wrap: anywhere; }
   .wait { display: flex; align-items: center; gap: 10px; }
   form { display: flex; flex-wrap: wrap; gap: 10px; }

@@ -824,7 +824,7 @@
   .top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; padding: 10px 32px; border-bottom: 1px solid var(--rule); }
   .title { font: 700 16px/1 var(--font-ui); }
   .steps { list-style: none; margin: 0 0 0 auto; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 6px; }
-  .step { display: inline-flex; align-items: center; gap: 8px; min-height: 38px; padding: 0 12px; border: 0; border-radius: 6px; background: none; font: 500 13.5px/1.2 var(--font-ui); color: var(--ink-2); cursor: pointer; }
+  .step { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 15px 0 8px; border: 0; border-radius: 18px; background: none; font: 600 14px/1.2 var(--font-ui); color: var(--ink-2); cursor: pointer; }
   .step:hover:not(:disabled) { background: var(--sunk); color: var(--ink); }
   .step:disabled { cursor: default; opacity: .55; }
   .step[aria-current="step"] { background: var(--tint-bg); color: var(--tint-ink); font-weight: 600; }
@@ -834,22 +834,22 @@
   .step[aria-current="step"] .n { background: var(--btn); border-color: var(--btn); color: var(--btn-ink); }
   main { flex: 1; width: 100%; max-width: 840px; box-sizing: border-box; margin: 0 auto; padding: 48px 32px 32px; display: grid; gap: 20px; align-content: start; }
   .intro { display: grid; gap: 8px; }
-  h1 { font: 700 28px/1.2 var(--font-ui); }
+  h1 { font: 700 30px/1.2 var(--font-ui); }
   .lede { color: var(--ink-2); font-size: 15px; max-width: 64ch; }
   .muted { color: var(--ink-2); font-size: 13px; }
   .right { text-align: right; }
-  .drop { display: grid; justify-items: center; gap: 12px; padding: 30px 24px; border: 1.5px dashed var(--rule-2); border-radius: 12px; text-align: center; }
+  .drop { display: grid; justify-items: center; gap: 12px; padding: 30px 24px; border: 1.5px dashed var(--rule-2); border-radius: 10px; text-align: center; }
   .drop.over { border-color: var(--ink); background: var(--surface); }
   .drop b { font: 600 15px/1.3 var(--font-ui); }
   .drop-ic { display: grid; color: var(--ink-2); }
   .drop-ic :global(svg) { width: 34px; height: 34px; stroke-width: 1.2; }
-  .btn.big { height: 44px; padding: 0 20px; font-size: 14.5px; }
+  .btn.big { height: 44px; padding: 0 20px; font-size: 15px; }
   .card { border: 1px solid transparent; border-radius: var(--card); background: var(--surface); }
   .card.ask { display: grid; gap: 14px; padding: 18px; border-color: var(--ink-3); }
   .card.flag { border-color: var(--warn-dot); }
   .q { display: grid; gap: 3px; }
-  .q h2 { font: 600 16.5px/1.3 var(--font-ui); }
-  .q p { font-size: 13.5px; color: var(--ink-2); }
+  .q h2 { font: 600 17px/1.3 var(--font-ui); }
+  .q p { font-size: 13px; color: var(--ink-2); }
   .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
   .fields { display: flex; flex-wrap: wrap; gap: 12px 16px; }
   .fields .field { flex: 1 1 240px; min-width: 0; }
@@ -862,9 +862,9 @@
   .what b { font-weight: 600; }
   .what small { font-size: 13px; color: var(--ink-2); }
   .what small.wrong { color: var(--bad); }
-  .path { font-size: 12.5px; overflow-wrap: anywhere; }
+  .path { font-size: 13px; overflow-wrap: anywhere; }
   .name { flex: 0 0 200px; font-weight: 600; }
-  .detail { flex: 1 1 300px; min-width: 0; font-size: 13.5px; color: var(--ink-2); }
+  .detail { flex: 1 1 300px; min-width: 0; font-size: 13px; color: var(--ink-2); }
   .state { display: grid; }
   .state :global(svg) { width: 18px; height: 18px; }
   .state.ok { color: var(--ok); }
@@ -876,8 +876,8 @@
   .dot.off { background: none; border: 1px solid var(--ink-3); }
   .key { display: grid; gap: 12px; padding: 16px 18px; }
   .key-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
-  .key .what b { font-size: 15.5px; }
-  .key .what small { font-size: 13.5px; }
+  .key .what b { font-size: 15px; }
+  .key .what small { font-size: 13px; }
   .optional { margin-left: 10px; padding: 2px 7px; border: 1px solid var(--rule-2); border-radius: 4px; font: 600 11.5px/1.3 var(--font-ui); color: var(--ink-2); vertical-align: 1px; }
   .mark { display: grid; place-items: center; width: 28px; height: 28px; box-sizing: border-box; border-radius: 50%; flex: none; }
   .mark.num { border: 1px solid var(--ink-3); font: 700 13px/1 var(--font-ui); }
@@ -885,21 +885,21 @@
   .mark.ok { background: var(--ok-dot); color: var(--surface); }
   .mark :global(svg) { width: 16px; height: 16px; stroke-width: 2.6; }
   .spin.big { width: 18px; height: 18px; }
-  .took { font: 600 13.5px/1.3 var(--font-ui); color: var(--ok); }
+  .took { font: 600 13px/1.3 var(--font-ui); color: var(--ok); }
   .key-row { display: flex; flex-wrap: wrap; gap: 8px; padding-left: 44px; }
   .key-row .btn, .key-row .input { height: 42px; }
   .key-row .input { min-width: 200px; }
   .indent { padding-left: 44px; }
   .found { display: grid; gap: 10px; }
   .found-head { display: flex; align-items: center; gap: 10px; }
-  .found h2 { font: 600 12.5px/1.2 var(--font-ui); color: var(--ink-2); }
+  .found h2 { font: 600 13px/1.2 var(--font-ui); color: var(--ink-2); }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 8px 12px; }
-  .item { display: flex; align-items: center; gap: 12px; padding: 8px 12px 8px 10px; border: 1px solid var(--rule); border-radius: 8px; background: var(--surface); cursor: pointer; min-width: 0; }
+  .item { display: flex; align-items: center; gap: 12px; padding: 8px 12px 8px 10px; border: 1px solid var(--rule); border-radius: 10px; background: var(--surface); cursor: pointer; min-width: 0; }
   .item img, .noimg { width: 36px; height: 54px; object-fit: cover; border-radius: 3px; background: var(--sunk); flex: none; display: block; }
   .item-text { flex: 1; display: grid; gap: 1px; min-width: 0; }
-  .jp { font: 800 15px/1.3 var(--font-jp-title); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .en { font-size: 12.5px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .holds { font: 500 12.5px/1.3 var(--font-ui); }
+  .jp { font: 700 15px/1.3 var(--font-jp-title); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .en { font-size: 13px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .holds { font: 500 13px/1.3 var(--font-ui); }
   .more { justify-self: start; }
   footer { border-top: 1px solid var(--rule); }
   .foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; max-width: 840px; box-sizing: border-box; margin: 0 auto; padding: 16px 32px; }

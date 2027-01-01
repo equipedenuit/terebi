@@ -205,5 +205,5 @@
 
 <style>
   .hd-host { position: fixed; left: 0; top: 0; width: 0; height: 0; z-index: 40; }
-  .hd-failed { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); z-index: 40; background: var(--vid-panel); color: var(--vid-ink); padding: 8px 12px; border-radius: 8px; font: 500 14px var(--font-ui); }
+  .hd-failed { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); z-index: 40; background: var(--vid-panel); color: var(--vid-ink); padding: 8px 12px; border-radius: 10px; font: 500 14px var(--font-ui); }
 </style>

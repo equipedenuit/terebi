@@ -26,7 +26,7 @@
 </nav>
 
 <style>
-  nav { flex: none; display: flex; justify-content: space-around; padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--rule); user-select: none; -webkit-user-select: none; }
+  nav { view-transition-name: nav; flex: none; display: flex; justify-content: space-around; padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--rule); user-select: none; -webkit-user-select: none; }
   a { flex: 1; display: grid; justify-items: center; gap: 3px; font: 600 11.5px/1.3 var(--font-ui); color: var(--ink-3); text-decoration: none; -webkit-tap-highlight-color: transparent; }
   .ic { position: relative; display: grid; place-items: center; width: 60px; height: 30px; border-radius: 15px; transition: background .12s; }
   .ic :global(svg) { width: 22px; height: 22px; }

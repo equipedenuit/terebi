@@ -3,6 +3,8 @@
   /** The tab chosen last, kept while Telly is open: coming back from a show keeps it. */
   let lastTab: Tab = "all";
   let lastTop = 0;
+  /** The anime opened last: its cover glides back to its place. */
+  let lastOpen = "";
 </script>
 
 <script lang="ts">
@@ -108,6 +110,22 @@
   /** Where an anime's cover leads: its one show's page, or its own page of seasons and movies. */
   const pageOf = (a: AnimeCard) => (isPlannedCard(a.current) ? `/entry?id=${a.current.anilistId}` : a.parts.length === 1 ? `/show?id=${a.parts[0].id}` : `/anime?id=${a.id}`);
 
+  /** The show watched last, whose next episode the band at the top plays. */
+  const going = $derived((lib?.shows ?? []).filter((s) => s.next && s.lastWatchedAt && s.status !== "finished").sort((a, b) => (b.lastWatchedAt ?? 0) - (a.lastWatchedAt ?? 0))[0]);
+  const partOf = (s: ShowCard) => (s.next?.resume && s.next.duration ? s.next.position / s.next.duration : 0);
+
+  /** How much of an anime you've watched, from 0 to 1. */
+  function seen(a: AnimeCard): number {
+    const all = a.parts.reduce((n, p) => n + p.episodes, 0);
+    return all ? (a.parts.reduce((n, p) => n + p.watched, 0) + partOf(a.current)) / all : 0;
+  }
+  function glide(e: MouseEvent, a: AnimeCard) {
+    lastOpen = String(a.id);
+    box?.querySelectorAll<HTMLElement>(".gl").forEach((g) => (g.style.viewTransitionName = ""));
+    const cover = (e.currentTarget as HTMLElement).querySelector<HTMLElement>(".gl");
+    if (cover) cover.style.viewTransitionName = "cover";
+  }
+
   async function add() {
     const folder = await pickFolder("Add Folder");
     if (folder) adding = folder;
@@ -181,6 +199,13 @@
       </div>
     </div>
   {:else if lib}
+    {#if going?.next}
+      <a class="go" href={playable(going) ? `/watch?ep=${going.next.episodeId}` : `/show?id=${going.id}`}>
+        <span class="go-cv"><Cover cover={going.cover} color={going.coverColor} native={going.titleNative} title={going.title} /></span>
+        <span class="go-text"><b>{going.title}</b><small>{going.movie ? "Movie" : `Episode ${going.next.number} of ${Math.max(going.episodes, going.anilistEpisodes ?? 0)}`}</small><span class="b-bar"><i style:width="{Math.round(partOf(going) * 100)}%"></i></span></span>
+        <Icon name={playable(going) || !onPhone ? "play" : "download"} />
+      </a>
+    {/if}
     <div class="chips" role="group" aria-label="Show">
       {#each tabs as [id, name, n] (id)}
         <button type="button" aria-pressed={tab === id} onclick={() => (lastTab = tab = id)}>{name}<small>{n}</small></button>
@@ -191,10 +216,9 @@
       <div class="covers">
         {#each listed as a (a.id)}
           {@const s = a.parts[0]}
-          <a class="card" href={pageOf(a)} onpointerenter={() => ahead(a)} oncontextmenu={(e) => context(e, a)}>
-            <Cover cover={s.cover} color={s.coverColor} native={a.native} title={a.title} caption={s.coverCaption} />
-            <span class="t" title={a.title}>{a.title}</span>
-            <span class="m">{coverLine(a)}</span>
+          <a class="card banded" href={pageOf(a)} onclick={(e) => glide(e, a)} onpointerenter={() => ahead(a)} oncontextmenu={(e) => context(e, a)}>
+            <span class="gl" style:view-transition-name={String(a.id) === lastOpen ? "cover" : null}><Cover cover={s.cover} color={s.coverColor} native={a.native} title={a.title} caption={s.coverCaption} /></span>
+            <span class="cover-band" class:ready={playable(a.current)}><span class="t" title={a.title}>{a.title}</span><span class="m">{coverLine(a)}</span>{#if statusOf(a) === "watching"}<span class="b-bar"><i style:width="{Math.round(seen(a) * 100)}%"></i></span>{/if}</span>
           </a>
         {/each}
       </div>
@@ -236,11 +260,22 @@
   .none-acts { display: flex; gap: 10px; margin-top: 10px; }
   a.btn { text-decoration: none; }
   .away { margin: -6px 0 14px; }
-  .card { display: block; min-width: 0; color: inherit; text-decoration: none; -webkit-tap-highlight-color: transparent; }
+  .gl { display: block; }
+  .card { min-width: 0; color: inherit; text-decoration: none; -webkit-tap-highlight-color: transparent; }
   .card :global(.cv) { transition: filter .15s; }
   .card:hover :global(.cv) { filter: brightness(1.08); }
-  .card:focus-visible { outline: 2px solid var(--accent); outline-offset: 5px; border-radius: 12px; }
-  .t { margin-top: 10px; font: 700 15px/1.3 var(--font-ui); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; }
-  .m { display: block; margin-top: 3px; font-size: 13px; color: var(--ink-3); }
+  .card:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  /* The cover stands a little out of its band. */
+  .go { position: relative; display: flex; align-items: center; gap: 14px; height: 60px; margin: 28px calc(-1 * var(--side)) 24px; padding: 0 20px 0 var(--side); transition: transform .18s var(--ease); background: var(--btn); color: var(--btn-ink); text-decoration: none; -webkit-tap-highlight-color: transparent; }
+  .go:active { transform: scale(.985); }
+  @media (min-width: 900px) { .go { margin-inline: 0; border-radius: 10px; } }
+  .go:hover { background: var(--btn-hover); }
+  .go:focus-visible { outline-offset: -4px; outline-color: var(--btn-ink); }
+  .go-cv { flex: none; width: 60px; --cv-radius: 6px; box-shadow: 0 1px 5px rgba(0, 0, 0, .35); }
+  .go-text { flex: 1; min-width: 0; display: grid; }
+  .go-text b { font: 700 16px/1.3 var(--font-ui); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .go-text small { font-size: 14px; }
+  .go-text .b-bar { margin-top: 4px; }
+  .go > :global(svg) { flex: none; width: 24px; height: 24px; }
   .keys { margin-top: 22px; text-align: center; }
 </style>

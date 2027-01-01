@@ -3,6 +3,7 @@
   import { page } from "$app/state";
   import { onMount } from "svelte";
   import AddSheet from "$lib/AddSheet.svelte";
+  import Band from "$lib/Band.svelte";
   import Cover from "$lib/Cover.svelte";
   import Icon from "$lib/Icon.svelte";
   import { call, callKept, errorText, kept, pickFolder, setWindowTitle, type Library, type ShowCard } from "$lib/api";
@@ -182,11 +183,11 @@
   </PageTop>
   {#if error}<p class="err">{error}</p>{/if}
   {#if anime && first && now}
+    {#snippet band()}
+      {#if now?.next}<Band text={playText(now)} sub={now.title} part={now.next.resume && now.next.duration ? now.next.position / now.next.duration : null} icon={now.phone && !playable(now) ? "download" : "play"} disabled={!now.phone && !now.next.ready} onclick={() => now && playNext(now)} />{/if}
+    {/snippet}
     <div class="narrow">
-      <ShowHead cover={first.cover} color={first.coverColor} native={anime.native} title={anime.title} caption={first.coverCaption} {about} lines={[partsText(anime.parts), words.known ? `${Math.round((100 * words.known) / words.uses)}% of words known` : ""]}>
-        {#if now.next}
-          <button type="button" class="btn big go" disabled={!now.phone && !now.next.ready} onclick={() => now && playNext(now)}><Icon name={now.phone && !playable(now) ? "download" : "play"} /><span>{playText(now)}</span></button>
-        {/if}
+      <ShowHead band={now.next ? band : undefined} cover={first.cover} color={first.coverColor} native={anime.native} title={anime.title} caption={first.coverCaption} {about} lines={[partsText(anime.parts), words.known ? `${Math.round((100 * words.known) / words.uses)}% of words known` : ""]}>
         {#if !onPhone}<button type="button" class="btn big quiet" onclick={() => anime && goto(`/premine?anime=${anime.id}`)} title="Create Anki cards for the words of this series"><Icon name="card" /><span>Premine</span></button>{/if}
       </ShowHead>
       <div class="parts">

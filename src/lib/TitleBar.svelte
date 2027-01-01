@@ -24,7 +24,7 @@
 
 <style>
   .wt { position: relative; z-index: 70; height: 34px; flex: none; display: flex; align-items: center; justify-content: center; background: var(--bg-2); border-bottom: 1px solid var(--rule); user-select: none; -webkit-user-select: none; }
-  .wt-name { font: 600 12.5px/1 var(--font-ui); color: var(--ink-3); }
+  .wt-name { font: 600 13px/1 var(--font-ui); color: var(--ink-3); }
   .wt-caps { position: absolute; right: 0; top: 0; display: flex; height: 100%; }
   .wt-caps button { width: 44px; height: 100%; display: grid; place-items: center; color: var(--ink-2); background: none; border: 0; }
   .wt-caps button:hover { background: var(--sunk); color: var(--ink); }

@@ -145,11 +145,11 @@
   .second { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--vid); color: var(--vid-ink); user-select: none; -webkit-user-select: none; }
   /* One thin line, as LFG's panel has: the screen is small, and the room is the word's. */
   header { flex: none; display: flex; align-items: center; gap: 8px; padding: 2px 2px 2px 12px; border-bottom: 1px solid var(--vid-edge); }
-  .logo { flex: none; width: 18px; height: 18px; border-radius: 5px; display: grid; place-items: center; background: var(--vid-ink); color: var(--vid); font: 700 11px/1 var(--font-ui); }
+  .logo { flex: none; width: 18px; height: 18px; border-radius: 6px; display: grid; place-items: center; background: var(--vid-ink); color: var(--vid); font: 700 11.5px/1 var(--font-ui); }
   .what { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; }
   .what b { font: 600 13px/1.2 var(--font-ui); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .what span { flex: none; font-size: 12px; color: var(--vid-ink-2); }
-  .ibtn { flex: none; width: 34px; height: 34px; display: grid; place-items: center; border: 0; border-radius: 8px; background: none; color: var(--vid-ink-2); }
+  .ibtn { flex: none; width: 34px; height: 34px; display: grid; place-items: center; border: 0; border-radius: 10px; background: none; color: var(--vid-ink-2); }
   .ibtn :global(svg) { width: 16px; height: 16px; }
 
   .lines { flex: 1; min-height: 0; overflow-y: auto; list-style: none; margin: 0; padding: 30vh 0; }
@@ -158,7 +158,7 @@
   .time { flex: none; width: 58px; padding: 15px 0 12px; border: 0; background: none; color: var(--vid-ink-2); font: 500 12px/1.4 var(--font-mono); text-align: center; }
   .lines p { flex: 1; min-width: 0; margin: 0; padding: 10px 0; font: 600 20px/1.5 var(--font-jp); color: var(--vid-ink); }
   .lines li.said p { color: var(--vid-ink-2); }
-  .lines li.cur p { font-size: 23px; color: #fff; }
+  .lines li.cur p { font-size: 22px; color: #fff; }
   .lines p :global(rt), .looked :global(rt) { font-size: .46em; font-weight: 500; }
   .lines p :global(.nm), .looked :global(.nm) { color: var(--sub-name, #9fd0ff); }
   .speaker { margin-right: .6em; font-size: .6em; font-weight: 500; opacity: .7; }
@@ -177,11 +177,11 @@
   .foot :global(svg) { width: 22px; height: 22px; }
   .foot.slim { justify-content: flex-end; padding: 4px 8px; }
   .foot.slim button { height: 32px; min-width: 0; padding: 0 12px; display: flex; align-items: center; gap: 8px; background: none; color: var(--vid-ink-2); font: 500 13px var(--font-ui); }
-  .foot.slim kbd { padding: 1px 6px; border: 1px solid var(--vid-edge); border-radius: 4px; font: 600 11px/1.4 var(--font-ui); }
+  .foot.slim kbd { padding: 1px 6px; border: 1px solid var(--vid-edge); border-radius: 4px; font: 600 11.5px/1.4 var(--font-ui); }
 
   h2 { margin: 18px 16px 8px; font: 600 13px/1.2 var(--font-ui); text-transform: uppercase; letter-spacing: .06em; color: var(--vid-ink-2); }
   .watching { flex: 1; min-height: 0; overflow-y: auto; list-style: none; margin: 0; padding: 0 12px 12px; display: flex; flex-direction: column; gap: 8px; }
-  .watching button { width: 100%; display: flex; align-items: center; gap: 12px; padding: 8px 14px 8px 8px; border: 1px solid var(--vid-edge); border-radius: 12px; background: var(--vid-panel); color: var(--vid-ink); text-align: left; }
+  .watching button { width: 100%; display: flex; align-items: center; gap: 12px; padding: 8px 14px 8px 8px; border: 1px solid var(--vid-edge); border-radius: 10px; background: var(--vid-panel); color: var(--vid-ink); text-align: left; }
   .watching img { flex: none; width: 46px; height: 64px; object-fit: cover; border-radius: 6px; background: rgba(255, 255, 255, .08); }
   .w-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
   .w-text b { font: 600 16px/1.25 var(--font-ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

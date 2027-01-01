@@ -55,18 +55,18 @@ export function daysBetween(a: Date, b: Date): number {
 
 /** "12 November", or "12 November 2026" with the year. */
 export function dayName(d: Date, year = false): string {
-  return `${d.getDate()} ${MONTHS[d.getMonth()]}${year ? ` ${d.getFullYear()}` : ""}`;
+  return `${MONTHS[d.getMonth()].slice(0, 3)} ${d.getDate()}${year ? `, ${d.getFullYear()}` : ""}`;
 }
 
-/** "Saturday 31 October", with the year when asked. */
+/** "Saturday, Oct 31", with the year when asked. */
 export function weekdayName(d: Date, year = false): string {
-  return `${WEEKDAYS[d.getDay()]} ${dayName(d, year)}`;
+  return `${WEEKDAYS[d.getDay()]}, ${dayName(d, year)}`;
 }
 
-/** "7–13 November 2026", "15 October – 13 November 2026", "2 June 2025 – 13 November 2026". */
+/** "Nov 7 – 13, 2026", "Oct 15 – Nov 13, 2026", "Jun 2, 2025 – Nov 13, 2026". */
 export function span(a: Date, b: Date): string {
   if (a.getFullYear() !== b.getFullYear()) return `${dayName(a, true)} – ${dayName(b, true)}`;
   if (a.getMonth() !== b.getMonth()) return `${dayName(a)} – ${dayName(b, true)}`;
-  if (a.getDate() !== b.getDate()) return `${a.getDate()}–${dayName(b, true)}`;
+  if (a.getDate() !== b.getDate()) return `${dayName(a)} – ${b.getDate()}, ${b.getFullYear()}`;
   return dayName(b, true);
 }

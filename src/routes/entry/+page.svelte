@@ -4,6 +4,7 @@
   import { onMount } from "svelte";
   import Icon from "$lib/Icon.svelte";
   import PageTop from "$lib/PageTop.svelte";
+  import Band from "$lib/Band.svelte";
   import ShowHead from "$lib/ShowHead.svelte";
   import { callKept, downloadsOn, kept, setWindowTitle, type Pick, type Settings } from "$lib/api";
   import { addPlanned, entryOf, isPlanned, loadPlanned, removePlanned } from "$lib/planned.svelte";
@@ -42,10 +43,13 @@
   </PageTop>
   {#if p}
     <div class="narrow">
-      <ShowHead cover={p.cover} color={p.color} native={p.native} title={p.title} lines={[pickMeta(p), p.genres.join(", "), p.unreleased ? "Not released yet" : ""]} about={aboutText(p)}>
-        {#if !added}<button type="button" class="btn big go" onclick={() => p && addPlanned(p)}><Icon name="plus" /><span>Add to Library</span></button>{/if}
-        {#if !p.unreleased && downloadsOn(settings)}
-          <a class="btn big" class:go={added} class:quiet={!added} href={downloadLink(p)}><Icon name="download" /><span>{p.format === "MOVIE" ? "Download Movie" : "Download Episodes"}</span></a>
+      {#snippet band()}
+        {#if !added}<Band text="Add to Library" icon="plus" onclick={() => p && addPlanned(p)} />
+        {:else if p}<Band text={p.format === "MOVIE" ? "Download Movie" : "Download Episodes"} icon="download" onclick={() => p && goto(downloadLink(p))} />{/if}
+      {/snippet}
+      <ShowHead band={added && (p.unreleased || !downloadsOn(settings)) ? undefined : band} cover={p.cover} color={p.color} native={p.native} title={p.title} lines={[pickMeta(p), p.genres.join(", "), p.unreleased ? "Not released yet" : ""]} about={aboutText(p)}>
+        {#if !added && !p.unreleased && downloadsOn(settings)}
+          <a class="btn big quiet" href={downloadLink(p)}><Icon name="download" /><span>{p.format === "MOVIE" ? "Download Movie" : "Download Episodes"}</span></a>
         {/if}
       </ShowHead>
       <button type="button" class="link-btn" onclick={() => p && openOnAniList(p.id)}>Open in AniList</button>

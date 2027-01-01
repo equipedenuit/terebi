@@ -73,11 +73,21 @@ class MainActivity : TauriActivity() {
     pad.release()
   }
 
-  /** The player hides the status and navigation bars, and a swipe from an edge shows them for a moment. Elsewhere they are there. */
+  private val sideways get() = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+
+  /** Held sideways, the player hides the status and navigation bars, and a swipe from an edge shows them for a moment. Elsewhere they are there. */
   fun setBars() {
     val controller = WindowCompat.getInsetsController(window, window.decorView)
     controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-    if (wholeScreen) controller.hide(WindowInsetsCompat.Type.systemBars()) else controller.show(WindowInsetsCompat.Type.systemBars())
+    if (wholeScreen && sideways) controller.hide(WindowInsetsCompat.Type.systemBars()) else controller.show(WindowInsetsCompat.Type.systemBars())
+    // Black around the picture when sideways; upright, the player is a page like the others.
+    findViewById<View>(android.R.id.content)?.setBackgroundColor(if (wholeScreen && sideways) Color.rgb(18, 18, 18) else Color.TRANSPARENT)
+  }
+
+  override fun onConfigurationChanged(newConfig: Configuration) {
+    super.onConfigurationChanged(newConfig)
+    setBars()
+    ViewCompat.requestApplyInsets(findViewById(android.R.id.content))
   }
 
   /** Which way the player's button turned the screen: null while it follows the phone. */
@@ -111,8 +121,6 @@ class MainActivity : TauriActivity() {
     turned = null
     held.disable()
     setBars()
-    // Behind the camera's cutout, over the upright player.
-    findViewById<View>(android.R.id.content).setBackgroundColor(if (on) Color.rgb(18, 18, 18) else Color.TRANSPARENT)
   }
 
   override fun onCreate(savedInstanceState: Bundle?) {
@@ -122,10 +130,13 @@ class MainActivity : TauriActivity() {
     // Telly's pages keep clear of the bars, a camera's cutout and the keyboard, but for the player's.
     val content = findViewById<View>(android.R.id.content)
     ViewCompat.setOnApplyWindowInsetsListener(content) { view, insets ->
-      val sideways = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-      val kept = WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime()
-      val bars = insets.getInsets(if (wholeScreen) kept else kept or WindowInsetsCompat.Type.systemBars())
-      if (wholeScreen && sideways) view.setPadding(0, 0, 0, 0) else view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+      val bars = insets.getInsets(WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime() or WindowInsetsCompat.Type.systemBars())
+      val keyboard = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
+      if (wholeScreen && sideways) view.setPadding(0, 0, 0, 0)
+      // The upright player's band goes on behind the navigation bar: the page is told how much room to leave there.
+      else view.setPadding(bars.left, bars.top, bars.right, if (wholeScreen) keyboard else bars.bottom)
+      val under = if (wholeScreen && !sideways && keyboard == 0) bars.bottom / resources.displayMetrics.density else 0f
+      page?.evaluateJavascript("document.documentElement.style.setProperty('--bar-bottom','${under}px')", null)
       WindowInsetsCompat.CONSUMED
     }
   }
