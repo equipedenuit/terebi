@@ -903,5 +903,5 @@
   .more { justify-self: start; }
   footer { border-top: 1px solid var(--rule); }
   .foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; max-width: 840px; box-sizing: border-box; margin: 0 auto; padding: 16px 32px; }
-  .card .input, .card .btn.quiet { background: var(--sunk); }
+  .card .input, .card .btn.quiet { background-color: var(--sunk); }
 </style>

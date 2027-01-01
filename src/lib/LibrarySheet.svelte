@@ -76,7 +76,7 @@
   h2 { font: 700 20px/1.2 var(--font-ui); }
   fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
   legend { padding: 0 0 6px; font: 600 12.5px/1.2 var(--font-ui); color: var(--ink-2); }
-  .sheet .input, .sheet .btn.quiet { background: var(--sunk); }
+  .sheet .input, .sheet .btn.quiet { background-color: var(--sunk); }
   .choices { display: flex; gap: 22px; }
   .choice { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; cursor: pointer; white-space: nowrap; }
   .choice input { margin: 0; accent-color: var(--accent); }

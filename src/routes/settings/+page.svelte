@@ -616,7 +616,7 @@
 {#snippet toggle(key: string, fallback: boolean, label: string, help: string, changed?: (on: boolean) => void)}
   <label class="row">
     <span class="what"><b>{label}</b>{#if help}<small>{help}</small>{/if}</span>
-    <input type="checkbox" checked={bool(key, fallback)} onchange={async (e) => { const on = e.currentTarget.checked; await set(key, on); changed?.(on); }} />
+    <input type="checkbox" role="switch" class="switch-box" checked={bool(key, fallback)} onchange={async (e) => { const on = e.currentTarget.checked; await set(key, on); changed?.(on); }} />
   </label>
 {/snippet}
 
@@ -1013,7 +1013,7 @@
           <div class="card">
             <label class="row">
               <span class="what"><b>Share with Terebi on the phone</b><small>A phone signed in to the same Tailscale account connects automatically.</small></span>
-              <input type="checkbox" checked={phone?.on ?? false} onchange={(e) => setPhone(e.currentTarget.checked)} />
+              <input type="checkbox" role="switch" class="switch-box" checked={phone?.on ?? false} onchange={(e) => setPhone(e.currentTarget.checked)} />
             </label>
             {#if phone?.on}
               {#if !phone.listening}
@@ -1393,7 +1393,7 @@
   a.btn { text-decoration: none; }
   h2 { font: 700 22px/1.2 var(--font-ui); }
   .group { display: grid; gap: 10px; scroll-margin-top: 14px; }
-  h3 { font: 700 15px/1.3 var(--font-ui); }
+  h3 { font: 700 17px/1.3 var(--font-ui); }
   .head-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
   .lede { color: var(--ink-2); font-size: 14px; max-width: 70ch; }
   .card { border: 1px solid transparent; border-radius: var(--card); background: var(--surface); }
@@ -1420,10 +1420,8 @@
   .go { display: grid; color: var(--ink-3); transform: scaleX(-1); }
   .go :global(svg) { width: 16px; height: 16px; }
   .ctl { flex: 0 1 300px; min-width: 0; box-sizing: border-box; }
-  select.input { height: 36px; }
   @media (max-width: 599px) { select.input.ctl { width: 100%; max-width: none; } }
-  .row > input[type="checkbox"] { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); flex: none; }
-  label.row:has(> input[type="checkbox"]) { cursor: pointer; }
+  label.row:has(> input[type="checkbox"]) { cursor: pointer; flex-wrap: nowrap; }
   .types { display: grid; gap: 8px; }
   .inline { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   .inline .grow { min-width: 180px; }
@@ -1442,7 +1440,7 @@
   .moved-list .right { justify-self: end; font-variant-numeric: tabular-nums; }
   .moved-list .muted { grid-column: 1 / -1; }
   /* Fields and quiet buttons stand out from the card they are on. */
-  .card :global(.input), .card :global(.btn.quiet), .card .seg { background: var(--sunk); }
+  .card :global(.input), .card :global(.btn.quiet), .card .seg { background-color: var(--sunk); }
   @media (max-width: 760px) {
     .side { position: static; max-width: none; }
     main { padding-top: 0; }

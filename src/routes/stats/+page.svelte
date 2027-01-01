@@ -1,20 +1,21 @@
 <script module lang="ts">
-  type Period = "d7" | "d30" | "m12" | "all";
+  type Period = "week" | "month" | "year" | "all";
   /** The period picked last, kept while Telly is open: coming back from a show's page keeps it. */
-  let lastPeriod: Period = "d30";
+  let lastPeriod: Period = "week";
 </script>
 
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { onMount } from "svelte";
   import Cover from "$lib/Cover.svelte";
+  import Icon from "$lib/Icon.svelte";
   import PageTop from "$lib/PageTop.svelte";
   import StatTiles from "$lib/StatTiles.svelte";
   import { callKept, errorText, kept, setWindowTitle, type Stats } from "$lib/api";
   import { app } from "$lib/state.svelte";
   import { MONTHS, WEEKDAYS, addDays, count, dayKey, dayName, dayOf, daysBetween, duration, durationParts, num, span, weekdayName } from "$lib/stats";
 
-  const PERIODS: [Period, string][] = [["d7", "7 days"], ["d30", "30 days"], ["m12", "12 months"], ["all", "All time"]];
+  const PERIODS: [Period, string][] = [["week", "Week"], ["month", "Month"], ["year", "Year"], ["all", "All Time"]];
   /** The charts' heights, in pixels. */
   const H = 200;
   const WH = 180;
@@ -22,6 +23,8 @@
   let stats = $state.raw<Stats | null>(kept<Stats>("stats"));
   let error = $state("");
   let period = $state<Period>(lastPeriod);
+  /** How many weeks, months, or years before the current one. */
+  let ago = $state(0);
   let hover = $state(-1);
   let whover = $state(-1);
 
@@ -39,6 +42,11 @@
   function pick(p: Period) {
     period = p;
     lastPeriod = p;
+    go(0);
+  }
+
+  function go(n: number) {
+    ago = n;
     hover = -1;
     whover = -1;
   }
@@ -71,9 +79,8 @@
   const view = $derived.by(() => {
     if (!stats) return null;
     const today = dayOf(dayKey(new Date()));
-    const todayKey = dayKey(today);
     const first = stats.days.length ? dayOf(stats.days[0].day) : today;
-    const byDay = period === "d7" || period === "d30";
+    const byDay = period === "week" || period === "month";
 
     // One bar a day, or a month.
     const buckets: Bucket[] = [];
@@ -81,36 +88,37 @@
     let range: string;
     let since: string;
     let before = "";
+    const y = today.getFullYear(), m = today.getMonth();
+    // The first day of the period `n` before the current one.
+    const firstOf = (n: number) =>
+      period === "week" ? addDays(today, -((today.getDay() + 6) % 7) - 7 * n) : period === "month" ? new Date(y, m - n, 1) : period === "year" ? new Date(y - n, 0, 1) : first;
+    start = firstOf(ago);
+    const last = period === "all" ? today : addDays(firstOf(ago - 1), -1);
+    /** The last day that counts: the current period ends today. */
+    const end = last > today ? today : last;
     if (byDay) {
-      const n = period === "d7" ? 7 : 30;
-      start = addDays(today, 1 - n);
+      const n = daysBetween(start, last) + 1;
       for (let i = 0; i < n; i++) {
         const d = addDays(start, i);
-        const x = n <= 7 ? `${WEEKDAYS[d.getDay()].slice(0, 3)} ${d.getDate()}` : d.getDay() === 1 ? `${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)}` : "";
+        const x = period === "week" ? `${WEEKDAYS[d.getDay()].slice(0, 3)} ${d.getDate()}` : i % 7 === 0 ? String(d.getDate()) : "";
         buckets.push({ from: dayKey(d), to: dayKey(d), when: weekdayName(d), x, seconds: 0, episodes: 0, cards: 0 });
       }
-      range = span(start, today);
-      since = `in these ${n} days`;
-      before = `the ${n} days before`;
+      range = period === "week" ? span(start, last) : `${MONTHS[start.getMonth()]} ${start.getFullYear()}`;
+      since = `in this ${period}`;
+      before = ago ? `the ${period} before` : `the same days of last ${period}`;
     } else {
-      const from = period === "m12" ? new Date(today.getFullYear(), today.getMonth() - 11, 1) : new Date(first.getFullYear(), first.getMonth(), 1);
-      start = period === "m12" ? from : first;
-      const months = (today.getFullYear() - from.getFullYear()) * 12 + today.getMonth() - from.getMonth() + 1;
+      const from = new Date(start.getFullYear(), start.getMonth(), 1);
+      const months = (last.getFullYear() - from.getFullYear()) * 12 + last.getMonth() - from.getMonth() + 1;
       for (let i = 0; i < months; i++) {
-        const m = new Date(from.getFullYear(), from.getMonth() + i, 1);
-        const shown = months <= 18 || m.getMonth() % 3 === 0 || i === 0;
-        const x = shown ? MONTHS[m.getMonth()].slice(0, 3) + (i === 0 || m.getMonth() === 0 ? ` ${m.getFullYear()}` : "") : "";
-        const last = new Date(m.getFullYear(), m.getMonth() + 1, 0);
-        buckets.push({ from: dayKey(m), to: dayKey(last), when: `${MONTHS[m.getMonth()]} ${m.getFullYear()}`, x, seconds: 0, episodes: 0, cards: 0 });
+        const b = new Date(from.getFullYear(), from.getMonth() + i, 1);
+        const shown = months <= 18 || b.getMonth() % 3 === 0 || i === 0;
+        const x = shown ? MONTHS[b.getMonth()].slice(0, 3) + (period === "all" && (i === 0 || b.getMonth() === 0) ? ` ${b.getFullYear()}` : "") : "";
+        buckets.push({ from: dayKey(b), to: dayKey(new Date(b.getFullYear(), b.getMonth() + 1, 0)), when: `${MONTHS[b.getMonth()]} ${b.getFullYear()}`, x, seconds: 0, episodes: 0, cards: 0 });
       }
-      range =
-        period === "m12"
-          ? `${MONTHS[from.getMonth()]} ${from.getFullYear()} – ${MONTHS[today.getMonth()]} ${today.getFullYear()}`
-          : stats.days.length
-            ? `Since ${dayName(first, true)}`
-            : "";
-      since = period === "m12" ? "in these 12 months" : stats.days.length ? `since ${dayName(first, true)}` : "";
+      range = period === "year" ? String(start.getFullYear()) : stats.days.length ? `Since ${dayName(first, true)}` : "";
+      since = period === "year" ? "in this year" : stats.days.length ? `since ${dayName(first, true)}` : "";
     }
+    const endKey = dayKey(end);
     const startKey = dayKey(start);
     const bucketOf = new Map(buckets.map((b) => [byDay ? b.from : b.from.slice(0, 7), b]));
 
@@ -120,9 +128,12 @@
     // An episode's words count once in the period, however many days it was played on.
     const counted = new Set<string>();
     const prev = { seconds: 0, episodes: 0, cards: 0 };
-    const prevKey = byDay ? dayKey(addDays(start, -buckets.length)) : "";
+    // The whole period before a past one; the same number of days before the current one.
+    const prevStart = byDay ? firstOf(ago + 1) : start;
+    const prevKey = dayKey(prevStart);
+    const prevEnd = ago ? startKey : dayKey(addDays(prevStart, daysBetween(start, end) + 1));
     for (const d of stats.days) {
-      if (d.day >= startKey && d.day <= todayKey) {
+      if (d.day >= startKey && d.day <= endKey) {
         const b = bucketOf.get(byDay ? d.day : d.day.slice(0, 7));
         if (b) {
           b.seconds += d.seconds;
@@ -141,13 +152,13 @@
         }
         if (d.seconds > 0) watched++;
         d.shows.forEach((s) => shows.add(s));
-      } else if (byDay && d.day >= prevKey && d.day < startKey) {
+      } else if (byDay && d.day >= prevKey && d.day < prevEnd && d.day < startKey) {
         prev.seconds += d.seconds;
         prev.episodes += d.episodes;
         prev.cards += d.cards;
       }
     }
-    const dayCount = daysBetween(start, today) + 1;
+    const dayCount = daysBetween(start, end) + 1;
     const hours = seconds / 3600;
     const tiles = [
       { label: "Time watched", parts: durationParts(seconds), sub: byDay ? change(seconds, prev.seconds, before) : seconds ? `${duration(seconds / dayCount)} per day` : "" },
@@ -210,8 +221,9 @@
     // Shows finished or rewatched in the period, newest first, each once.
     // All time: every show finished, those marked as watched before anything was played too.
     const startMs = period === "all" ? 0 : start.getTime();
+    const endMs = addDays(end, 1).getTime();
     const latest = new Map<number, { at: number; rewatch: boolean }>();
-    for (const f of stats.finished) if (f.at >= startMs && stats.shows[f.show]) latest.set(f.show, { at: f.at, rewatch: f.rewatch });
+    for (const f of stats.finished) if (f.at >= startMs && f.at < endMs && stats.shows[f.show]) latest.set(f.show, { at: f.at, rewatch: f.rewatch });
     const finished = [...latest.entries()]
       .sort((a, b) => b[1].at - a[1].at)
       .map(([id, f]) => {
@@ -224,7 +236,7 @@
       });
 
     return {
-      byDay, range, since, tiles, grid, bars, summary, totalKnown, wGrid, wLine, wPts, meters, finished,
+      byDay, range, older: period !== "all" && start > first, since, tiles, grid, bars, summary, totalKnown, wGrid, wLine, wPts, meters, finished,
       gained: vals[N - 1] - earlier,
       wSummary: `From ${num(vals[0])} ${byDay ? "on" : "in"} ${buckets[0].when} to ${num(vals[N - 1])}`,
       wArea: `${wLine} L ${xAt(N - 1).toFixed(2)} 100 L ${xAt(0).toFixed(2)} 100 Z`,
@@ -249,9 +261,17 @@
     {#if error}<p class="err">{error}</p>{/if}
 
     {#if view}
-      <StatTiles tiles={view.tiles} />
+      {#if period === "all"}
+        {#if view.range}<p class="range">{view.range}</p>{/if}
+      {:else}
+        <div class="period">
+          <button type="button" class="step" aria-label="Previous {period}" title="Previous {period}" disabled={!view.older} onclick={() => go(ago + 1)}><Icon name="back" /></button>
+          <p class="range" aria-live="polite">{view.range}</p>
+          <button type="button" class="step next" aria-label="Next {period}" title="Next {period}" disabled={!ago} onclick={() => go(ago - 1)}><Icon name="back" /></button>
+        </div>
+      {/if}
 
-      {#if view.range}<p class="muted range">{view.range}</p>{/if}
+      <StatTiles tiles={view.tiles} />
 
       <section aria-labelledby="h-time">
         <div class="sec-head">
@@ -357,7 +377,15 @@
 
 <style>
   .st-in { max-width: 1080px; display: flex; flex-direction: column; gap: 32px; }
-  .range { margin: -20px 0 -14px; }
+  /* One period at a time, as in Mimizuku and Hitaru. */
+  .period { display: flex; align-items: center; justify-content: space-between; max-width: 480px; margin: 0 -12px -20px; }
+  .range { font-size: 16px; font-weight: 600; color: var(--ink-2); }
+  p.range:first-child { margin-bottom: -12px; }
+  .step { display: grid; place-items: center; width: var(--tap); height: var(--tap); padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ink); cursor: pointer; }
+  .step:hover:not(:disabled) { background: var(--surface); }
+  .step:disabled { opacity: .3; cursor: default; }
+  .step :global(svg) { width: 20px; height: 20px; }
+  .next :global(svg) { transform: scaleX(-1); }
   section { display: flex; flex-direction: column; gap: 14px; }
   .sec-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; }
   .sec-head.start { justify-content: flex-start; gap: 10px; }

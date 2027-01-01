@@ -32,5 +32,5 @@
   p { color: var(--ink-2); overflow-wrap: anywhere; }
   .wait { display: flex; align-items: center; gap: 10px; }
   form { display: flex; flex-wrap: wrap; gap: 10px; }
-  form .input { flex: 1 1 220px; background: var(--sunk); }
+  form .input { flex: 1 1 220px; background-color: var(--sunk); }
 </style>

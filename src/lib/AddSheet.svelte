@@ -408,7 +408,7 @@
 </div>
 
 <style>
-  .sheet .input, .sheet .btn.quiet { background: var(--sunk); }
+  .sheet .input, .sheet .btn.quiet { background-color: var(--sunk); }
   .busy { display: flex; align-items: center; gap: 12px; padding: 20px 4px; color: var(--ink-2); }
   .kicker { font-size: 12.5px; color: var(--ink-3); }
   .head-text { display: grid; gap: 4px; min-width: 0; }

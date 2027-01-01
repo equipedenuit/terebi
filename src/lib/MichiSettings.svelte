@@ -84,7 +84,7 @@
     </label>
     <label class="row switch" class:off={!ready}>
       <span class="what"><b>Send viewing data</b>{#if !ready}<small>Enter the address first.</small>{/if}{@render problem("on")}</span>
-      <input type="checkbox" checked={michi?.on ?? false} disabled={!ready} onchange={async (e) => { const box = e.currentTarget; if (!(await save("on", { on: box.checked }))) box.checked = michi?.on ?? false; }} />
+      <input type="checkbox" role="switch" class="switch-box" checked={michi?.on ?? false} disabled={!ready} onchange={async (e) => { const box = e.currentTarget; if (!(await save("on", { on: box.checked }))) box.checked = michi?.on ?? false; }} />
     </label>
     <div class="row">
       <span class="inline">
@@ -105,7 +105,7 @@
 
 <style>
   .group { display: grid; gap: 10px; scroll-margin-top: 14px; }
-  h3 { font: 700 15px/1.3 var(--font-ui); }
+  h3 { font: 700 17px/1.3 var(--font-ui); }
   .lede { color: var(--ink-2); font-size: 14px; max-width: 70ch; }
   .card { border-radius: var(--card); background: var(--surface); }
   .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 13px 18px; min-height: 44px; }
@@ -113,7 +113,6 @@
   .row.tall { display: grid; gap: 9px; }
   .switch { cursor: pointer; flex-wrap: nowrap; }
   .switch.off { cursor: default; }
-  .switch input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); flex: none; }
   .status { flex-wrap: nowrap; align-items: baseline; }
   .what { flex: 1 1 240px; display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
   .what:empty { display: none; }
@@ -123,7 +122,7 @@
   small.wrong { color: var(--bad); }
   .inline { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   .input, .btn { min-height: 44px; }
-  .card .input, .card .btn { background: var(--sunk); }
+  .card .input, .card .btn { background-color: var(--sunk); }
   .input::placeholder { color: var(--ink-2); opacity: 1; }
   .input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .input[aria-invalid="true"] { border-color: var(--bad); }

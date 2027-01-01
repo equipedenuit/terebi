@@ -348,9 +348,9 @@ Terebi fetches a release's `.torrent` file from the search site, asking again wh
 
 ![Stats for 7 days: time watched, episodes, lines, cards mined, each day's watching and words known](stats.webp)
 
-**Stats**, in the library's toolbar, adds up what you've watched, mined and learnt over the last 7 days, 30 days, 12 months or all time. It's all from what Terebi already keeps.
+**Stats**, in the library's toolbar, adds up what you've watched, mined and learnt over a week, a month, a year or all time. The arrows go to the periods before. It's all from what Terebi already keeps.
 
-- **Time watched, lines and characters** come from the log Tidepool reads (`telly-log.sqlite`), by the day each sitting ended. **Episodes** are those played to their end, the first time or again. Over 7 or 30 days, each figure is compared with the same length of time before.
+- **Time watched, lines and characters** come from the log Tidepool reads (`telly-log.sqlite`), by the day each sitting ended. **Episodes** are those played to their end, the first time or again. In a week or a month, each figure is compared with the one before; the current one with the same days of the last.
 - **Cards mined** are the cards Terebi finished with their picture and audio, premined ones too, by the day it finished them.
 - **Each day** (or **Each month**) charts the time watched. Hover over a bar for that day's episodes and cards.
 - **Words** are the words you know, as Settings → Cards and Anki → Known words counts them, charted by the day each word's first card was made in Anki. That's when its card was made, not when you learnt it. **In what you watched** is the share of the period's episodes' words that you know now, and **In your library** the same for every episode.
