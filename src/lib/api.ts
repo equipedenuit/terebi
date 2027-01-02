@@ -13,6 +13,7 @@ const ON_PC = new Set([
   "downloads", "pauseDownload", "removeDownload", "follow", "searchShows", "searchPicks", "recommendations", "chartPage",
   "hideRecommendation", "unhideRecommendation", "stats", "showStats", "markWatched", "retrySubs",
   "planned", "addPlanned", "removePlanned", "subtitleFiles", "useTried",
+  "dictionaries", "addDictionary", "orderDictionaries", "removeDictionary",
 ]);
 
 export async function call<T>(cmd: string, args: Record<string, unknown> = {}): Promise<T> {
@@ -1072,6 +1073,14 @@ export interface PremineStatus {
 }
 
 /** Telly's own Hachidori: your dictionaries going in, and its Anki setup. */
+/** The dictionaries of Terebi's own lookups, in their order (dictionaries.rs). */
+export interface Dictionaries {
+  /** Whether Terebi looks words up itself, so this list is the one that counts. */
+  own: boolean;
+  folder: string;
+  list: { name: string; size: number; revision: string; file: boolean; state: "installed" | "installing" | "failed" | "waiting" | "pc" }[];
+}
+
 export interface OwnHachidori {
   folder: string;
   total: number;

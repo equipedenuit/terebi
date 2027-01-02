@@ -32,7 +32,9 @@
   // The screen is held still until the next page and its cover are there, for 200 ms at most.
   onNavigate((nav) => {
     const player = [nav.from, nav.to].some((p) => ["/watch", "/second", "/setup"].includes(p?.url.pathname ?? ""));
-    if (player || !document.startViewTransition || document.hidden || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    // WebKitGTK 2.52 (Terebi on Linux) crashes on every view transition, and the window closes.
+    const webkitGtk = /Linux/i.test(navigator.userAgent) && !/Chrome|Firefox/i.test(navigator.userAgent);
+    if (player || webkitGtk || !document.startViewTransition || document.hidden || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     return new Promise((go) => {
       const t = document.startViewTransition(async () => {
         const until = Date.now() + 200;

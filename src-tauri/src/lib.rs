@@ -17,6 +17,7 @@ pub mod claude;
 pub mod clip;
 pub mod covers;
 pub mod db;
+pub mod dictionaries;
 pub mod drives;
 pub mod follow;
 pub mod games;

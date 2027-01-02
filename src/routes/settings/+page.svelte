@@ -6,6 +6,7 @@
   import PageTop from "$lib/PageTop.svelte";
   import PhoneConnect from "$lib/PhoneConnect.svelte";
   import LibrarySheet from "$lib/LibrarySheet.svelte";
+  import DictionarySettings from "$lib/DictionarySettings.svelte";
   import MichiSettings from "$lib/MichiSettings.svelte";
   import {
     call,
@@ -42,7 +43,7 @@
   import { app, connectPhone } from "$lib/state.svelte";
   import { toast } from "$lib/toast-store.svelte";
   import { SUB_LIFTS, SUB_SIZE, SUB_SIZES, liftText } from "$lib/player/sub-look";
-  import { onPhone } from "$lib/phone";
+  import { onPhone, ownLookups } from "$lib/phone";
 
   let settings = $state<Settings>(kept<Settings>("settings") ?? {});
   let status = $state<Status | null>(kept<Status>("status"));
@@ -241,7 +242,7 @@
     { label: "Known words", page: "cards", group: "known", words: "studied mature deck note types word field" },
     { label: "Link to Hachidori in the browser", page: "lookups", group: "hachidori" },
     { label: "Relay", page: "lookups", group: "hachidori" },
-    { label: "Dictionaries", page: "lookups", group: "hachidori", words: "yomitan folder" },
+    { label: "Dictionaries", page: "lookups", group: ownLookups ? "dictionaries" : "hachidori", words: "yomitan folder import add order remove" },
     { label: "Hachidori settings", page: "lookups", group: "hachidori" },
     { label: "Character names", page: "lookups", group: "names", words: "spoilers dictionary colour" },
     { label: "Model", page: "explain", group: "answers", words: "claude haiku sonnet opus" },
@@ -724,6 +725,7 @@
       <h3>Subtitles</h3>
       <div class="card">{@render subtitleLook()}{@render translations()}{@render nameColours()}</div>
     </section>
+    <DictionarySettings />
     <section class="group">
       <h3>Playback</h3>
       <div class="card">
@@ -1183,6 +1185,8 @@
       {:else if pane === "lookups"}
         <div class="head"><div><h2>Dictionaries and Names</h2></div></div>
 
+        <DictionarySettings />
+
         <section class="group" id="hachidori">
           <h3>Hachidori</h3>
           <p class="lede">{hdText}</p>
@@ -1190,7 +1194,7 @@
             {@render toggle("hachidori.link", false, "Link to Hachidori in the browser", "Uses its dictionaries, settings and card format.", restartHachidori)}
             {@render toggle("hachidori.relay", true, "Run the relay while Anki is closed", relayText)}
             <div class="row tall">
-              <span class="what"><b>Dictionaries</b>{#if dictText}<small>{dictText}</small>{/if}{#if ankiText}<small>{ankiText}</small>{/if}</span>
+              <span class="what"><b>Dictionaries folder</b>{#if dictText}<small>{dictText}</small>{/if}{#if ankiText}<small>{ankiText}</small>{/if}</span>
               <span class="inline"><input class="input grow mono" value={own?.folder ?? ""} placeholder="C:\Users\you\Documents\dictionaries" aria-label="Dictionaries folder" onchange={async (e) => { await set("hachidori.dictionaries", e.currentTarget.value.trim()); own = await call<OwnHachidori>("ownHachidori").catch(() => own); }} /><button type="button" class="btn quiet" onclick={chooseDictionaries}>Choose Folder…</button></span>
             </div>
             <div class="row">
@@ -1374,7 +1378,7 @@
 
 <style>
   .set { position: absolute; inset: 0; overflow: auto; padding: 14px var(--side) 60px; }
-  .phone { display: grid; gap: 20px; align-content: start; }
+  .phone { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-content: start; }
   .phone :global(.top) { margin-bottom: 0; }
   .cols { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 24px 40px; max-width: 1180px; margin: 0 auto; }
   /* The list of pages stays put while a page scrolls beside it. */
@@ -1393,7 +1397,7 @@
   .head > div { flex: 1 1 320px; display: grid; gap: 6px; }
   a.btn { text-decoration: none; }
   h2 { font: 700 22px/1.2 var(--font-ui); }
-  .group { display: grid; gap: 10px; scroll-margin-top: 14px; }
+  .group { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; scroll-margin-top: 14px; }
   h3 { font: 700 17px/1.3 var(--font-ui); }
   .head-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
   .lede { color: var(--ink-2); font-size: 14px; max-width: 70ch; }

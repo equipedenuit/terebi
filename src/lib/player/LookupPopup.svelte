@@ -28,8 +28,8 @@
           ? `Installing dictionaries (${progress.installing}).`
           : !progress.count
             ? onPhone
-              ? "No dictionaries. They are copied from the PC when it is connected."
-              : "No dictionaries. Their folder can be selected in Settings, Dictionaries and Names."
+              ? "No dictionaries. They can be imported in Settings."
+              : "No dictionaries. They can be imported in Settings, Dictionaries and Names."
             : "No word found."),
   );
 

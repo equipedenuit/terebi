@@ -55,15 +55,16 @@ const AUTO_GET: &str = "phone.autoGet";
 const AHEAD: usize = 3;
 /// The PC's address the phone tries first, when it was built with one.
 const BUILT_FOR: Option<&str> = option_env!("TELLY_PC");
-/// What a phone may ask of the PC's backend: what its pages show, and downloading.
-const PC_COMMANDS: [&str; 29] = [
+/// What a phone may ask of the PC's backend: what its pages show, downloading, and its dictionaries.
+const PC_COMMANDS: [&str; 33] = [
     "library", "show", "showAbout", "activity", "queue", "searchAnilist", "searchNyaa", "everyEpisode", "placeDownload", "download",
     "downloads", "pauseDownload", "removeDownload", "follow", "searchShows", "searchPicks", "recommendations", "chartPage",
     "hideRecommendation", "unhideRecommendation", "stats", "showStats", "markWatched", "retrySubs",
     "planned", "addPlanned", "removePlanned", "subtitleFiles", "useTried",
+    "dictionaries", "addDictionary", "orderDictionaries", "removeDictionary",
 ];
 /// Those whose last answer the phone keeps, to show while the PC is out of reach.
-const KEPT: [&str; 6] = ["library", "show", "showAbout", "stats", "showStats", "planned"];
+const KEPT: [&str; 7] = ["library", "show", "showAbout", "stats", "showStats", "planned", "dictionaries"];
 /// How long the PC isn't asked again for what the phone keeps, once it didn't answer.
 const AWAY: Duration = Duration::from_secs(10);
 /// Setting (phone): its own id, which the PC knows it by among the phones paired.
@@ -76,6 +77,8 @@ const LINES: &str = "phone.lines";
 const TRANSLATIONS: &str = "phone.translations";
 /// Setting (phone): each dictionary the phone has, by its revision on the PC.
 const DICTIONARIES: &str = "phone.dictionaries";
+/// Setting (phone): the dictionaries' names in the order the PC shows them.
+const DICTIONARY_ORDER: &str = "phone.dictionaries.order";
 /// The PC's settings the phone goes by: Explain and Previously on, and cards.
 const SHARED_SETTINGS: [&str; 12] = [
     "openrouter.key", "openrouter.model", "claude.language", "anki.noteType", "anki.deck", "clip.padding", "subs.size",
@@ -622,15 +625,12 @@ fn library(backend: &Backend) -> Result<Value> {
             .collect();
         shows.push(json!({ "show": show, "episodes": episodes }));
     }
-    let dictionaries: Vec<Value> = own_hachidori::folder(backend)
-        .map(|dir| own_hachidori::archives(&dir))
-        .unwrap_or_default()
-        .into_iter()
-        .map(|(name, size, revision)| json!({ "name": name, "size": size, "revision": revision }))
-        .collect();
+    let files: Vec<(String, u64, String)> = crate::lookups::on_pc(backend).into_iter().filter(|(name, _, _)| name.to_lowercase().ends_with(".zip")).collect();
+    let order: Vec<&String> = files.iter().map(|(name, _, _)| name).collect();
+    let dictionaries: Vec<Value> = files.iter().map(|(name, size, revision)| json!({ "name": name, "size": size, "revision": revision })).collect();
     let settings: serde_json::Map<String, Value> =
         SHARED_SETTINGS.iter().filter_map(|key| Some((key.to_string(), backend.db.setting(key).ok().flatten()?))).collect();
-    Ok(json!({ "name": computer_name(), "shows": shows, "dictionaries": dictionaries, "settings": settings }))
+    Ok(json!({ "name": computer_name(), "shows": shows, "dictionaries": dictionaries, "dictionaryOrder": order, "settings": settings }))
 }
 
 /// What the player needs of an episode beside its video: what ffprobe found
@@ -951,6 +951,9 @@ pub fn pc_call(backend: &Arc<Backend>, cmd: &str, args: &Value) -> Result<Value>
                 }
             }
         }
+        // The phone gets it, lets go of it or puts it in its place now, not in a minute.
+        "orderDictionaries" | "removeDictionary" => follow_now(backend),
+        "addDictionary" if answer["done"] == true => follow_now(backend),
         _ => {}
     }
     with_phone(backend, cmd, answer, false)
@@ -977,6 +980,12 @@ fn with_phone(backend: &Backend, cmd: &str, mut answer: Value, away: bool) -> Re
         }
         for card in answer["shows"].as_array_mut().into_iter().flatten() {
             card_with_phone(backend, card, here.get(&card["id"].as_i64().unwrap_or(0)).map_or(&[], Vec::as_slice), &getting, away)?;
+        }
+    } else if ["dictionaries", "orderDictionaries", "removeDictionary"].contains(&cmd) {
+        // How each is doing on the phone, not on the PC.
+        for d in answer["list"].as_array_mut().into_iter().flatten() {
+            let state = crate::lookups::state_of(backend, d["name"].as_str().unwrap_or_default(), d["revision"].as_str().unwrap_or_default());
+            d["state"] = json!(if d["file"] == false { "pc" } else { state });
         }
     } else if cmd == "show" {
         let id = answer["card"]["id"].as_i64().unwrap_or(0);
@@ -1254,6 +1263,10 @@ pub fn take_translations(backend: &Backend, id: i64) -> Result<()> {
 fn take_dictionaries(backend: &Backend, library: &Value) -> Result<()> {
     let listed: Vec<&Value> = library["dictionaries"].as_array().into_iter().flatten().collect();
     let have = || -> Result<serde_json::Map<String, Value>> { Ok(backend.db.setting(DICTIONARIES)?.and_then(|v| v.as_object().cloned()).unwrap_or_default()) };
+    // An older Terebi on the PC doesn't say its order.
+    if library["dictionaryOrder"].is_array() {
+        backend.db.set_setting(DICTIONARY_ORDER, &library["dictionaryOrder"])?;
+    }
     // Those the PC has that the phone hasn't, or has an older copy of.
     let new = |have: &serde_json::Map<String, Value>| -> Vec<(String, String)> {
         listed
@@ -1309,6 +1322,8 @@ pub fn dictionaries(backend: &Backend) -> Vec<(String, String)> {
     let have = backend.db.setting(DICTIONARIES).ok().flatten().and_then(|v| v.as_object().cloned()).unwrap_or_default();
     let mut list: Vec<(String, String)> = have.iter().map(|(name, revision)| (name.clone(), revision.as_str().unwrap_or_default().to_string())).collect();
     list.sort_by_key(|(name, _)| own_hachidori::install_order(name, 0));
+    let order = strings(backend, DICTIONARY_ORDER);
+    list.sort_by_key(|(name, _)| order.iter().position(|o| o == name).unwrap_or(order.len()));
     list
 }
 
@@ -1968,6 +1983,21 @@ mod tests {
         take_dictionaries(&phone, &library).unwrap();
         assert!(started.elapsed() < Duration::from_secs(1), "it waited for the install");
         install.join().unwrap();
+        drop(phone);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn the_phone_shows_dictionaries_in_the_order_of_the_pc() {
+        let (phone, dir) = library("order");
+        phone.db.set_setting(DICTIONARIES, &json!({ "A.zip": "1", "B.zip": "1", "Jitendex.zip": "1" })).unwrap();
+        let listed = json!([{ "name": "A.zip", "revision": "1" }, { "name": "B.zip", "revision": "1" }, { "name": "Jitendex.zip", "revision": "1" }]);
+        let names = || dictionaries(&phone).into_iter().map(|(name, _)| name).collect::<Vec<_>>();
+        // An older Terebi on the PC doesn't say: word dictionaries first.
+        take_dictionaries(&phone, &json!({ "dictionaries": listed })).unwrap();
+        assert_eq!(names()[0], "Jitendex.zip");
+        take_dictionaries(&phone, &json!({ "dictionaries": listed, "dictionaryOrder": ["B.zip", "Jitendex.zip", "A.zip"] })).unwrap();
+        assert_eq!(names(), ["B.zip", "Jitendex.zip", "A.zip"]);
         drop(phone);
         let _ = std::fs::remove_dir_all(dir);
     }

@@ -67,26 +67,40 @@ fn wanted(backend: &Backend) -> Vec<(String, String)> {
     }
     #[cfg(not(target_os = "android"))]
     {
-        let dir = crate::own_hachidori::folder(backend);
-        let mut list = dir.as_deref().map(crate::own_hachidori::archives).unwrap_or_default();
-        list.extend(dir.as_deref().map(built).unwrap_or_default());
-        list.sort_by_key(|(name, size, _)| crate::own_hachidori::install_order(name, *size));
-        // order.txt in the folder, one dictionary per line, puts them in your order; the rest follow.
-        let order: Vec<String> = dir
-            .as_deref()
-            .and_then(|d| std::fs::read_to_string(d.join("order.txt")).ok())
-            .map(|text| text.lines().map(|l| l.trim().to_string()).filter(|l| !l.is_empty() && !l.starts_with('#')).collect())
-            .unwrap_or_default();
-        let place = |name: &str| order.iter().position(|o| o == name || o == name.trim_end_matches(".zip")).unwrap_or(order.len());
-        list.sort_by_key(|(name, _, _)| place(name));
-        list.into_iter().map(|(name, _, revision)| (name, revision)).collect()
+        on_pc(backend).into_iter().map(|(name, _, revision)| (name, revision)).collect()
+    }
+}
+
+/// The dictionaries in the folder chosen in Settings, in the order lookups show them: name, size and revision.
+pub fn on_pc(backend: &Backend) -> Vec<(String, u64, String)> {
+    let Some(dir) = crate::own_hachidori::folder(backend) else { return Vec::new() };
+    let mut list = crate::own_hachidori::archives(&dir);
+    list.extend(built(&dir));
+    list.sort_by_key(|(name, size, _)| crate::own_hachidori::install_order(name, *size));
+    // order.txt in the folder, one dictionary per line, puts them in your order; the rest follow.
+    let text = std::fs::read_to_string(dir.join("order.txt")).unwrap_or_default();
+    let order: Vec<&str> = text.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')).collect();
+    let place = |name: &str| order.iter().position(|o| *o == name || *o == name.trim_end_matches(".zip")).unwrap_or(order.len());
+    list.sort_by_key(|(name, _, _)| place(name));
+    list
+}
+
+/// How a dictionary is doing here: "installed", "installing", "failed", or "waiting" to be installed.
+pub fn state_of(backend: &Backend, name: &str, revision: &str) -> &'static str {
+    if map(backend, INSTALLED).get(name).is_some_and(|d| d["revision"] == revision) {
+        "installed"
+    } else if map(backend, FAILED).get(name).and_then(Value::as_str) == Some(revision) {
+        "failed"
+    } else if lock(&backend.lookups.progress).installing == name {
+        "installing"
+    } else {
+        "waiting"
     }
 }
 
 /// Each dictionary in `dir` that Hoshidicts already built (a folder with a
 /// `.hoshidicts_*` stamp, such as one copied out of Hachidori): its name, size
 /// and revision. These are opened where they are, not imported.
-#[cfg(not(target_os = "android"))]
 fn built(dir: &Path) -> Vec<(String, u64, String)> {
     let mut out = Vec::new();
     for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {

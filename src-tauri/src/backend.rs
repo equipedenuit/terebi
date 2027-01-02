@@ -1813,6 +1813,10 @@ impl Backend {
                 let base: Option<&str> = None;
                 Ok(json!(base))
             }
+            "dictionaries" => Ok(crate::dictionaries::list(self)),
+            "addDictionary" => crate::dictionaries::add(self, &arg::<String>(&args, "name")?, arg(&args, "offset")?, arg(&args, "size")?, &arg::<String>(&args, "data")?),
+            "orderDictionaries" => crate::dictionaries::order(self, &arg::<Vec<String>>(&args, "names")?),
+            "removeDictionary" => crate::dictionaries::remove(self, &arg::<String>(&args, "name")?),
             "phoneLookUp" => crate::lookups::look_up(self, &arg::<String>(&args, "text")?, arg::<Option<usize>>(&args, "max")?.unwrap_or(6)),
             "pauseDownload" => {
                 torrents::pause(self, arg(&args, "id")?, arg(&args, "paused")?)?;

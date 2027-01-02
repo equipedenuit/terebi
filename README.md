@@ -103,7 +103,7 @@ The first build can take a while.
 
 Open **Terebi** from the application menu. The setup asks for the folders that hold your anime and for your keys, and then looks for FFmpeg, Anki, and your dictionaries. Terebi never moves or changes your files.
 
-Dictionaries must be in the Yomitan format (`.zip` files). [Jitendex](https://jitendex.org/) is a good start for Japanese to English, and [the Yomitan dictionary list](https://yomitan.wiki/dictionaries/) has others.
+Import dictionaries in **Settings**, **Dictionaries and Names**, or in the settings of the phone. They must be in the Yomitan format (`.zip` files). [Jitendex](https://jitendex.org/) is a good start for Japanese to English, and [the Yomitan dictionary list](https://yomitan.wiki/dictionaries/) has others.
 
 ### 5. Connect Anki (optional)
 
